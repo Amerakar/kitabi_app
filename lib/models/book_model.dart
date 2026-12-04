@@ -1,89 +1,133 @@
 class BookModel {
   final String id;
-  final String title;
-  final String author;
-  final String categoryName;
-  final String coverUrl;
-  final String description;
-  final double rentalPrice;
-  final int availableCopies;
+  final String titleAr;
+  final String titleEn;
+  final String authorAr;
+  final String authorEn;
+  final String categoryAr;
+  final String categoryEn;
+  final String descriptionAr;
+  final String descriptionEn;
+  final int availableQuantity;
+  final double rentalPricePerDay;
   final bool isFavorite;
-  final bool isPopular;
-  final bool isNewArrival;
 
   const BookModel({
     required this.id,
-    required this.title,
-    required this.author,
-    required this.categoryName,
-    required this.coverUrl,
-    required this.description,
-    required this.rentalPrice,
-    required this.availableCopies,
+    required this.titleAr,
+    required this.titleEn,
+    required this.authorAr,
+    required this.authorEn,
+    required this.categoryAr,
+    required this.categoryEn,
+    required this.descriptionAr,
+    required this.descriptionEn,
+    required this.availableQuantity,
+    required this.rentalPricePerDay,
     this.isFavorite = false,
-    this.isPopular = false,
-    this.isNewArrival = false,
   });
 
-  bool get isAvailable => availableCopies > 0;
+  bool get isAvailable => availableQuantity > 0;
+
+  String title(bool isArabic) => isArabic ? titleAr : titleEn;
+  String author(bool isArabic) => isArabic ? authorAr : authorEn;
+  String category(bool isArabic) => isArabic ? categoryAr : categoryEn;
+  String description(bool isArabic) => isArabic ? descriptionAr : descriptionEn;
 
   BookModel copyWith({
     String? id,
-    String? title,
-    String? author,
-    String? categoryName,
-    String? coverUrl,
-    String? description,
-    double? rentalPrice,
-    int? availableCopies,
+    String? titleAr,
+    String? titleEn,
+    String? authorAr,
+    String? authorEn,
+    String? categoryAr,
+    String? categoryEn,
+    String? descriptionAr,
+    String? descriptionEn,
+    int? availableQuantity,
+    double? rentalPricePerDay,
     bool? isFavorite,
-    bool? isPopular,
-    bool? isNewArrival,
   }) {
     return BookModel(
       id: id ?? this.id,
-      title: title ?? this.title,
-      author: author ?? this.author,
-      categoryName: categoryName ?? this.categoryName,
-      coverUrl: coverUrl ?? this.coverUrl,
-      description: description ?? this.description,
-      rentalPrice: rentalPrice ?? this.rentalPrice,
-      availableCopies: availableCopies ?? this.availableCopies,
+      titleAr: titleAr ?? this.titleAr,
+      titleEn: titleEn ?? this.titleEn,
+      authorAr: authorAr ?? this.authorAr,
+      authorEn: authorEn ?? this.authorEn,
+      categoryAr: categoryAr ?? this.categoryAr,
+      categoryEn: categoryEn ?? this.categoryEn,
+      descriptionAr: descriptionAr ?? this.descriptionAr,
+      descriptionEn: descriptionEn ?? this.descriptionEn,
+      availableQuantity: availableQuantity ?? this.availableQuantity,
+      rentalPricePerDay: rentalPricePerDay ?? this.rentalPricePerDay,
       isFavorite: isFavorite ?? this.isFavorite,
-      isPopular: isPopular ?? this.isPopular,
-      isNewArrival: isNewArrival ?? this.isNewArrival,
     );
-  }
-
-  factory BookModel.fromJson(Map<String, dynamic> json) {
-    return BookModel(
-      id: json['id']?.toString() ?? '',
-      title: json['title']?.toString() ?? '',
-      author: json['author']?.toString() ?? '',
-      categoryName: json['category_name']?.toString() ?? '',
-      coverUrl: json['cover_url']?.toString() ?? '',
-      description: json['description']?.toString() ?? '',
-      rentalPrice: (json['rental_price'] as num?)?.toDouble() ?? 0.0,
-      availableCopies: (json['available_copies'] as num?)?.toInt() ?? 0,
-      isFavorite: json['is_favorite'] as bool? ?? false,
-      isPopular: json['is_popular'] as bool? ?? false,
-      isNewArrival: json['is_new_arrival'] as bool? ?? false,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'title': title,
-      'author': author,
-      'category_name': categoryName,
-      'cover_url': coverUrl,
-      'description': description,
-      'rental_price': rentalPrice,
-      'available_copies': availableCopies,
-      'is_favorite': isFavorite,
-      'is_popular': isPopular,
-      'is_new_arrival': isNewArrival,
-    };
   }
 }
+
+const List<BookModel> sampleBooks = [
+  BookModel(
+    id: '1',
+    titleAr: 'البرمجة النظيفة ببساطة',
+    titleEn: 'Clean Code Essentials',
+    authorAr: 'د. طارق منصور',
+    authorEn: 'Dr. Tariq Mansour',
+    categoryAr: 'برمجة',
+    categoryEn: 'Programming',
+    descriptionAr:
+        'دليل عملي لكتابة كود واضح وقابل للصيانة مع أمثلة تطبيقية وأنماط تنظيمية حديثة.',
+    descriptionEn:
+        'A practical guide to writing clear, maintainable code with real-world examples.',
+    availableQuantity: 4,
+    rentalPricePerDay: 2.5,
+    isFavorite: true,
+  ),
+  BookModel(
+    id: '2',
+    titleAr: 'أساسيات تصميم الواجهات',
+    titleEn: 'UI Design Foundations',
+    authorAr: 'سلمى الحسن',
+    authorEn: 'Salma Al-Hassan',
+    categoryAr: 'تصميم',
+    categoryEn: 'Design',
+    descriptionAr:
+        'قواعد الألوان، التباين، والطباعة لبناء واجهات قراءة وتصفح مريحة وجذابة.',
+    descriptionEn:
+        'Color rules, contrast, and typography for calm, readable interfaces.',
+    availableQuantity: 3,
+    rentalPricePerDay: 2.0,
+    isFavorite: false,
+  ),
+  BookModel(
+    id: '3',
+    titleAr: 'معمارية الحواسيب والشبكات',
+    titleEn: 'Computer Architecture & Networks',
+    authorAr: 'م. كريم النجار',
+    authorEn: 'Eng. Karim Al-Najjar',
+    categoryAr: 'هندسة',
+    categoryEn: 'Engineering',
+    descriptionAr:
+        'شرح مبسط لبنية المعالجات، الدوائر المنطقية، وبروتوكولات التوجيه في الشبكات.',
+    descriptionEn:
+        'Clear coverage of processor architecture, logic circuits, and routing.',
+    availableQuantity: 0,
+    rentalPricePerDay: 3.0,
+    isFavorite: false,
+  ),
+  BookModel(
+    id: '4',
+    titleAr: 'ظلال المدينة القديمة',
+    titleEn: 'Shadows of the Old City',
+    authorAr: 'ليلى الدمشقي',
+    authorEn: 'Layla Al-Dimashqi',
+    categoryAr: 'روايات',
+    categoryEn: 'Fiction',
+    descriptionAr:
+        'رواية درامية مشوقة تتقاطع فيها الذكريات مع خيارات الشخصيات المصيرية.',
+    descriptionEn:
+        'A dramatic novel where memories intersect with fateful character choices.',
+    availableQuantity: 6,
+    rentalPricePerDay: 1.5,
+    isFavorite: false,
+  ),
+];
