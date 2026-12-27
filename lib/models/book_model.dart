@@ -130,4 +130,100 @@ const List<BookModel> sampleBooks = [
     rentalPricePerDay: 1.5,
     isFavorite: false,
   ),
+  BookModel(
+    id: '5',
+    titleAr: 'العادات الذرية',
+    titleEn: 'Atomic Habits',
+    authorAr: 'جيمس كلير',
+    authorEn: 'James Clear',
+    categoryAr: 'تطوير ذات',
+    categoryEn: 'Self-Development',
+    descriptionAr:
+        'دليل عملي لبناء عادات إيجابية صغيرة والتخلص من العادات السلبية لإحداث تغيير حقيقي.',
+    descriptionEn:
+        'A practical framework for building good habits and breaking bad ones through small daily changes.',
+    availableQuantity: 5,
+    rentalPricePerDay: 2.0,
+    isFavorite: true,
+  ),
+  BookModel(
+    id: '6',
+    titleAr: 'ثلاثية غرناطة',
+    titleEn: 'The Granada Trilogy',
+    authorAr: 'رضوى عاشور',
+    authorEn: 'Radwa Ashour',
+    categoryAr: 'روايات تاريخية',
+    categoryEn: 'Historical Fiction',
+    descriptionAr:
+        'ملحمة إنسانية مؤثرة تروي قصة عائلة أندلسية بعد سقوط غرناطة عبر عدة أجيال.',
+    descriptionEn:
+        'A moving historical epic following an Andalusian family across generations after the fall of Granada.',
+    availableQuantity: 2,
+    rentalPricePerDay: 1.5,
+    isFavorite: false,
+  ),
+  BookModel(
+    id: '7',
+    titleAr: 'قواعد العشق الأربعون',
+    titleEn: 'The Forty Rules of Love',
+    authorAr: 'إليف شافاق',
+    authorEn: 'Elif Shafak',
+    categoryAr: 'روايات',
+    categoryEn: 'Fiction',
+    descriptionAr:
+        'رواية تجمع بين خطين زمنيين وتستعرض رحلة روحية مستلهمة من جلال الدين الرومي.',
+    descriptionEn:
+        'A novel weaving two parallel timelines exploring love and spirituality inspired by Rumi.',
+    availableQuantity: 4,
+    rentalPricePerDay: 1.75,
+    isFavorite: false,
+  ),
+  BookModel(
+    id: '8',
+    titleAr: 'يوتوبيا',
+    titleEn: 'Utopia',
+    authorAr: 'أحمد خالد توفيق',
+    authorEn: 'Ahmed Khaled Tawfik',
+    categoryAr: 'روايات',
+    categoryEn: 'Fiction',
+    descriptionAr:
+        'رواية ديستوبية مشوقة تتناول الفجوة الطبقية والاجتماعية في مجتمع مستقبلي.',
+    descriptionEn:
+        'A gripping dystopian novel exploring class division and social collapse in a near-future society.',
+    availableQuantity: 3,
+    rentalPricePerDay: 1.5,
+    isFavorite: false,
+  ),
+  BookModel(
+    id: '9',
+    titleAr: 'الخيميائي',
+    titleEn: 'The Alchemist',
+    authorAr: 'باولو كويلو',
+    authorEn: 'Paulo Coelho',
+    categoryAr: 'روايات',
+    categoryEn: 'Fiction',
+    descriptionAr:
+        'رحلة شاب أندلسي يسافر بحثاً عن كنزه وحلمه الشخصي ويكتشف معنى الشغف والحياة.',
+    descriptionEn:
+        'The story of a young shepherd traveling in search of treasure and his personal legend.',
+    availableQuantity: 7,
+    rentalPricePerDay: 1.5,
+    isFavorite: false,
+  ),
+  BookModel(
+    id: '10',
+    titleAr: 'مقدمة ابن خلدون',
+    titleEn: 'The Muqaddimah',
+    authorAr: 'ابن خلدون',
+    authorEn: 'Ibn Khaldun',
+    categoryAr: 'تاريخ وفلسفة',
+    categoryEn: 'History & Philosophy',
+    descriptionAr:
+        'عمل تأسيسي في علم الاجتماع والتاريخ وتحليل أسباب صعود الدول والحضارات وانهيارها.',
+    descriptionEn:
+        'A foundational work on sociology, history, and the rise and fall of civilizations.',
+    availableQuantity: 1,
+    rentalPricePerDay: 2.25,
+    isFavorite: false,
+  ),
 ];

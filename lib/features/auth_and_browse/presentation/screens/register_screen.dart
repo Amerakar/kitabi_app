@@ -183,7 +183,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: 8),
                     Text(
                       _isArabic
-                          ? 'سجّلي بريدكِ الإلكتروني وسيتم إرسال رمز تحقق لتأكيد الحساب'
+                          ? 'سجّل بريدك الإلكتروني وسيتم إرسال رمز تحقق لتأكيد الحساب'
                           : 'Register with your email to receive a verification code',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -336,7 +336,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          _isArabic ? 'لديكِ حساب بالفعل؟' : 'Already have an account?',
+                          _isArabic ? 'لديك حساب بالفعل؟' : 'Already have an account?',
                           style: const TextStyle(color: AppColors.textMuted),
                         ),
                         TextButton(
