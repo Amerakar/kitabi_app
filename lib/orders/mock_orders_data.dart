@@ -30,36 +30,45 @@ class OrdersMockStore extends ChangeNotifier {
       List.unmodifiable(_topUpRequests);
 
   final List<BookModel> sampleBooks = [
-    const BookModel(
+    BookModel(
       id: 'b1',
-      title: 'البرمجة النظيفة ببساطة',
-      author: 'د. طارق منصور',
-      categoryName: 'برمجة',
-      coverUrl: '',
-      description: 'دليل عملي لكتابة كود واضح وقابل للصيانة مع أمثلة تطبيقية.',
-      rentalPrice: 2.5,
-      availableCopies: 4,
+      titleAr: 'البرمجة النظيفة ببساطة',
+      titleEn: 'Clean Code Made Simple',
+      authorAr: 'د. طارق منصور',
+      authorEn: 'Dr. Tariq Mansour',
+      categoryAr: 'برمجة',
+      categoryEn: 'Programming',
+      descriptionAr: 'دليل عملي لكتابة كود واضح وقابل للصيانة مع أمثلة تطبيقية.',
+      descriptionEn: 'Practical guide to writing clean, maintainable code.',
+      rentalPricePerDay: 2.5,
+      availableQuantity: 4,
       isFavorite: true,
     ),
-    const BookModel(
+    BookModel(
       id: 'b2',
-      title: 'أساسيات تصميم الواجهات',
-      author: 'سلمى الحسن',
-      categoryName: 'تصميم',
-      coverUrl: '',
-      description: 'قواعد الألوان والتباين والطباعة لبناء واجهات جذابة.',
-      rentalPrice: 2.0,
-      availableCopies: 3,
+      titleAr: 'أساسيات تصميم الواجهات',
+      titleEn: 'UI Design Fundamentals',
+      authorAr: 'سلمى الحسن',
+      authorEn: 'Salma Al-Hassan',
+      categoryAr: 'تصميم',
+      categoryEn: 'Design',
+      descriptionAr: 'قواعد الألوان والتباين والطباعة لبناء واجهات جذابة.',
+      descriptionEn: 'Color, contrast, and typography rules for UI.',
+      rentalPricePerDay: 2.0,
+      availableQuantity: 3,
     ),
-    const BookModel(
+    BookModel(
       id: 'b3',
-      title: 'معمارية الحواسيب والشبكات',
-      author: 'م. كريم النجار',
-      categoryName: 'هندسة',
-      coverUrl: '',
-      description: 'شرح مبسط لبنية المعالجات والدوائر المنطقية والشبكات.',
-      rentalPrice: 3.0,
-      availableCopies: 2,
+      titleAr: 'معمارية الحواسيب والشبكات',
+      titleEn: 'Computer Architecture & Networks',
+      authorAr: 'م. كريم النجار',
+      authorEn: 'Eng. Karim Al-Najjar',
+      categoryAr: 'هندسة',
+      categoryEn: 'Engineering',
+      descriptionAr: 'شرح مبسط لبنية المعالجات والدوائر المنطقية والشبكات.',
+      descriptionEn: 'Simplified guide to processors, logic circuits, and networks.',
+      rentalPricePerDay: 3.0,
+      availableQuantity: 2,
     ),
   ];
 
@@ -70,15 +79,18 @@ class OrdersMockStore extends ChangeNotifier {
       borrowerPhone: '0991234567',
       items: [
         BorrowedBookItem(
-          book: const BookModel(
+          book: BookModel(
             id: 'b1',
-            title: 'البرمجة النظيفة ببساطة',
-            author: 'د. طارق منصور',
-            categoryName: 'برمجة',
-            coverUrl: '',
-            description: 'دليل عملي لكتابة كود واضح.',
-            rentalPrice: 2.5,
-            availableCopies: 4,
+            titleAr: 'البرمجة النظيفة ببساطة',
+            titleEn: 'Clean Code Made Simple',
+            authorAr: 'د. طارق منصور',
+            authorEn: 'Dr. Tariq Mansour',
+            categoryAr: 'برمجة',
+            categoryEn: 'Programming',
+            descriptionAr: 'دليل عملي لكتابة كود واضح.',
+            descriptionEn: 'Practical guide to clean code.',
+            rentalPricePerDay: 2.5,
+            availableQuantity: 4,
           ),
           returnDate: DateTime.now().add(const Duration(days: 3)),
         ),
@@ -96,15 +108,18 @@ class OrdersMockStore extends ChangeNotifier {
       borrowerPhone: '0991234567',
       items: [
         BorrowedBookItem(
-          book: const BookModel(
+          book: BookModel(
             id: 'b2',
-            title: 'أساسيات تصميم الواجهات',
-            author: 'سلمى الحسن',
-            categoryName: 'تصميم',
-            coverUrl: '',
-            description: 'قواعد الألوان والطباعة.',
-            rentalPrice: 2.0,
-            availableCopies: 3,
+            titleAr: 'أساسيات تصميم الواجهات',
+            titleEn: 'UI Design Fundamentals',
+            authorAr: 'سلمى الحسن',
+            authorEn: 'Salma Al-Hassan',
+            categoryAr: 'تصميم',
+            categoryEn: 'Design',
+            descriptionAr: 'قواعد الألوان والطباعة.',
+            descriptionEn: 'Color and typography rules.',
+            rentalPricePerDay: 2.0,
+            availableQuantity: 3,
           ),
           returnDate: DateTime.now().subtract(const Duration(days: 2)),
         ),
@@ -251,7 +266,7 @@ class OrdersMockStore extends ChangeNotifier {
         AppNotificationModel(
           id: 'N-${DateTime.now().millisecondsSinceEpoch}-${item.book.id}',
           title: 'مدة الإرجاع المتبقية',
-          body: 'مدة الاستعارة المحددة لكتاب "${item.book.title}" هي $remainingDays يوم.',
+          body: 'مدة الاستعارة المحددة لكتاب "${item.book.titleAr}" هي $remainingDays يوم.',
           targetRole: NotificationTargetRole.borrower,
           createdAt: DateTime.now(),
         ),
@@ -273,20 +288,10 @@ class OrdersMockStore extends ChangeNotifier {
         final bookIndex = sampleBooks.indexWhere((b) => b.id == item.book.id);
         if (bookIndex != -1) {
           final currentBook = sampleBooks[bookIndex];
-          final updatedCopies = (currentBook.availableCopies - item.quantity)
-              .clamp(0, currentBook.availableCopies);
-          sampleBooks[bookIndex] = BookModel(
-            id: currentBook.id,
-            title: currentBook.title,
-            author: currentBook.author,
-            categoryName: currentBook.categoryName,
-            coverUrl: currentBook.coverUrl,
-            description: currentBook.description,
-            rentalPrice: currentBook.rentalPrice,
-            availableCopies: updatedCopies,
-            isFavorite: currentBook.isFavorite,
-            isPopular: currentBook.isPopular,
-            isNewArrival: currentBook.isNewArrival,
+          final updatedCopies = (currentBook.availableQuantity - item.quantity)
+              .clamp(0, currentBook.availableQuantity);
+          sampleBooks[bookIndex] = currentBook.copyWith(
+            availableQuantity: updatedCopies,
           );
         }
       }

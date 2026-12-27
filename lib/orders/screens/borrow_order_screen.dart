@@ -73,6 +73,16 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
     }
   }
 
+  String _bookTitle(BookModel book, BuildContext context) {
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    return isArabic ? book.titleAr : book.titleEn;
+  }
+
+  String _bookAuthor(BookModel book, BuildContext context) {
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    return isArabic ? book.authorAr : book.authorEn;
+  }
+
   void _addBookFromCatalog() {
     final available = _store.sampleBooks.where((b) => b.isAvailable).toList();
     showModalBottomSheet(
@@ -93,14 +103,14 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
               ),
               child: ListTile(
                 title: Text(
-                  book.title,
+                  _bookTitle(book, context),
                   style: const TextStyle(
                     color: AppColors.textDark,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 subtitle: Text(
-                  '${book.author} • \$${book.rentalPrice.toStringAsFixed(1)}/يوم',
+                  '${_bookAuthor(book, context)} • \$${book.rentalPricePerDay.toStringAsFixed(1)}/يوم',
                   style: const TextStyle(color: AppColors.textMuted),
                 ),
                 trailing: const Icon(Icons.add_circle, color: AppColors.primaryDark),
@@ -315,7 +325,7 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            item.book.title,
+                            _bookTitle(item.book, context),
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               color: AppColors.textDark,
@@ -333,7 +343,7 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                       ],
                     ),
                     Text(
-                      '\$${item.book.rentalPrice.toStringAsFixed(1)}/يوم • ${item.rentalDays} أيام • الإجمالي: \$${item.subtotal.toStringAsFixed(1)}',
+                      '\$${item.book.rentalPricePerDay.toStringAsFixed(1)}/يوم • ${item.rentalDays} أيام • الإجمالي: \$${item.subtotal.toStringAsFixed(1)}',
                       style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
                     ),
                     const SizedBox(height: 8),
@@ -376,7 +386,7 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                 ),
               ),
               validator: (val) =>
-              (val == null || val.trim().isEmpty) ? 'معلومات الموقع مطلوبة' : null,
+                  (val == null || val.trim().isEmpty) ? 'معلومات الموقع مطلوبة' : null,
             ),
             const SizedBox(height: 16),
             const Text(
@@ -410,7 +420,7 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                     title: const Text('من المحفظة (عملات التطبيق)'),
                     subtitle: Text(
                       'رصيدك: ${walletBalance.toStringAsFixed(0)} عملة'
-                          '${_lastTopUpStatus == WalletTopUpStatus.pending ? ' • طلب شحن قيد الموافقة' : ''}',
+                      '${_lastTopUpStatus == WalletTopUpStatus.pending ? ' • طلب شحن قيد الموافقة' : ''}',
                     ),
                     value: PaymentMethod.wallet,
                     groupValue: _selectedPaymentMethod,

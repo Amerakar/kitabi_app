@@ -36,7 +36,7 @@ class BorrowedBookItem {
     return diff <= 0 ? 1 : diff;
   }
 
-  double get subtotal => book.rentalPrice * rentalDays * quantity;
+  double get subtotal => book.rentalPricePerDay * rentalDays * quantity;
 
   BorrowedBookItem copyWith({
     BookModel? book,
@@ -109,6 +109,7 @@ class BorrowOrderModel {
     );
   }
 }
+
 enum PaymentMethod {
   cashOnDelivery, // عند الاستلام
   wallet,         // من المحفظة (عملات التطبيق)
