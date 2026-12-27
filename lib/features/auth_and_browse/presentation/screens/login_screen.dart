@@ -154,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 8),
                     Text(
                       _isArabic
-                          ? 'ادخلي بحسابكِ لاستعراض الكتب وإدارة مفضلتكِ'
+                          ? 'سجّل الدخول إلى حسابك'
                           : 'Sign in to browse books and manage your favorites',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -293,7 +293,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          _isArabic ? 'ليس لديكِ حساب؟' : "Don't have an account?",
+                          _isArabic ? 'ليس لديك حساب؟' : "Don't have an account?",
                           style: const TextStyle(color: AppColors.textMuted),
                         ),
                         TextButton(
