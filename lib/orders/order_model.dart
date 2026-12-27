@@ -109,3 +109,26 @@ class BorrowOrderModel {
     );
   }
 }
+enum PaymentMethod {
+  cashOnDelivery, // عند الاستلام
+  wallet,         // من المحفظة (عملات التطبيق)
+}
+
+enum WalletTopUpStatus {
+  pending,  // بانتظار موافقة صاحب المكتبة
+  approved, // تمت الموافقة والشحن
+  rejected, // مرفوض
+}
+
+extension PaymentMethodX on PaymentMethod {
+  String get apiValue =>
+      this == PaymentMethod.wallet ? 'wallet' : 'cash_on_delivery';
+
+  String get arabicLabel =>
+      this == PaymentMethod.wallet ? 'من المحفظة' : 'عند الاستلام';
+
+  static PaymentMethod fromApi(String? value) {
+    if (value == 'wallet') return PaymentMethod.wallet;
+    return PaymentMethod.cashOnDelivery;
+  }
+}
