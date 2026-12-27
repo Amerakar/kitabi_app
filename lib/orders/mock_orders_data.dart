@@ -3,9 +3,31 @@ import '../models/book_model.dart';
 import 'notification_model.dart';
 import 'order_model.dart';
 
+class WalletTopUpRequest {
+  final String id;
+  final String borrowerName;
+  final double amount;
+  final DateTime createdAt;
+  WalletTopUpStatus status;
+
+  WalletTopUpRequest({
+    required this.id,
+    required this.borrowerName,
+    required this.amount,
+    required this.createdAt,
+    this.status = WalletTopUpStatus.pending,
+  });
+}
+
 class OrdersMockStore extends ChangeNotifier {
   OrdersMockStore._();
   static final OrdersMockStore instance = OrdersMockStore._();
+
+  double walletBalance = 20.0;
+
+  final List<WalletTopUpRequest> _topUpRequests = [];
+  List<WalletTopUpRequest> get topUpRequests =>
+      List.unmodifiable(_topUpRequests);
 
   final List<BookModel> sampleBooks = [
     const BookModel(
@@ -62,8 +84,8 @@ class OrdersMockStore extends ChangeNotifier {
         ),
       ],
       location: 'دمشق - المزة - بناء 14',
-      paymentMethod: 'بطاقة إلكترونية',
-      paymentDetails: '**** 4821',
+      paymentMethod: 'wallet',
+      paymentDetails: 'محفظة التطبيق',
       createdAt: DateTime.now().subtract(const Duration(days: 1)),
       orderStatus: OrderStatus.preparing,
       paymentStatus: PaymentStatus.paid,
@@ -88,7 +110,7 @@ class OrdersMockStore extends ChangeNotifier {
         ),
       ],
       location: 'دمشق - المزة - بناء 14',
-      paymentMethod: 'دفع عند الاستلام',
+      paymentMethod: 'cash_on_delivery',
       paymentDetails: 'نقداً عند التسليم',
       createdAt: DateTime.now().subtract(const Duration(days: 10)),
       orderStatus: OrderStatus.received,
@@ -125,6 +147,67 @@ class OrdersMockStore extends ChangeNotifier {
   List<AppNotificationModel> notificationsFor(NotificationTargetRole role) =>
       _notifications.where((n) => n.targetRole == role).toList();
 
+  void addNotification(AppNotificationModel notification) {
+    _notifications.insert(0, notification);
+    notifyListeners();
+  }
+
+  void requestWalletTopUp({
+    required String borrowerName,
+    required double amount,
+  }) {
+    final req = WalletTopUpRequest(
+      id: 'TOP-${DateTime.now().millisecondsSinceEpoch}',
+      borrowerName: borrowerName,
+      amount: amount,
+      createdAt: DateTime.now(),
+      status: WalletTopUpStatus.pending,
+    );
+    _topUpRequests.insert(0, req);
+
+    addNotification(
+      AppNotificationModel(
+        id: 'N-${DateTime.now().millisecondsSinceEpoch}',
+        title: 'طلب شحن محفظة',
+        body: 'طلب شحن بقيمة ${amount.toStringAsFixed(0)} عملة من $borrowerName بانتظار موافقة صاحب المكتبة.',
+        targetRole: NotificationTargetRole.librarian,
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
+  void decideTopUpRequest(String requestId, bool approve) {
+    final index = _topUpRequests.indexWhere((r) => r.id == requestId);
+    if (index == -1) return;
+
+    final req = _topUpRequests[index];
+    req.status = approve ? WalletTopUpStatus.approved : WalletTopUpStatus.rejected;
+
+    if (approve) {
+      walletBalance += req.amount;
+    }
+
+    addNotification(
+      AppNotificationModel(
+        id: 'N-${DateTime.now().millisecondsSinceEpoch}',
+        title: approve ? 'تمت الموافقة على شحن المحفظة' : 'تم رفض طلب شحن المحفظة',
+        body: approve
+            ? 'تمت إضافة ${req.amount.toStringAsFixed(0)} عملة إلى محفظتك.'
+            : 'تم رفض طلب الشحن بقيمة ${req.amount.toStringAsFixed(0)} عملة.',
+        targetRole: NotificationTargetRole.borrower,
+        createdAt: DateTime.now(),
+      ),
+    );
+    notifyListeners();
+  }
+
+  bool tryDeductWallet(double amount) {
+    if (walletBalance < amount) return false;
+    walletBalance -= amount;
+    notifyListeners();
+    return true;
+  }
+
   void addOrder({
     required String borrowerName,
     required String borrowerPhone,
@@ -143,7 +226,9 @@ class OrdersMockStore extends ChangeNotifier {
       paymentDetails: paymentDetails,
       createdAt: DateTime.now(),
       orderStatus: OrderStatus.preparing,
-      paymentStatus: PaymentStatus.unpaid,
+      paymentStatus: paymentMethod == 'wallet'
+          ? PaymentStatus.paid
+          : PaymentStatus.unpaid,
     );
 
     _orders.insert(0, newOrder);
