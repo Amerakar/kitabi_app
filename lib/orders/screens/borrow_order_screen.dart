@@ -53,6 +53,32 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
     super.dispose();
   }
 
+  String _bookTitle(dynamic book, {bool isArabic = true}) {
+    if (book == null) return '';
+    try {
+      final dynamic value = book.title;
+      if (value is Function) {
+        return value(isArabic).toString();
+      }
+      return value.toString();
+    } catch (_) {
+      return book.toString();
+    }
+  }
+
+  String _bookAuthor(dynamic book, {bool isArabic = true}) {
+    if (book == null) return '';
+    try {
+      final dynamic value = book.author;
+      if (value is Function) {
+        return value(isArabic).toString();
+      }
+      return value.toString();
+    } catch (_) {
+      return book.toString();
+    }
+  }
+
   Future<void> _pickReturnDate(int index) async {
     final now = DateTime.now();
     final initialDate = _selectedItems[index].returnDate.isAfter(now)
@@ -93,15 +119,18 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
               ),
               child: ListTile(
                 title: Text(
-                  book.title,
+                  _bookTitle(book, isArabic: true),
                   style: const TextStyle(
                     color: AppColors.textDark,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                subtitle: Text(
-                  '${book.author} • \$${book.rentalPrice.toStringAsFixed(1)}/يوم',
-                  style: const TextStyle(color: AppColors.textMuted),
+                subtitle: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    '${_bookAuthor(book, isArabic: true)} • \$${book.rentalPrice.toStringAsFixed(1)}/day',
+                    style: const TextStyle(color: AppColors.textMuted),
+                  ),
                 ),
                 trailing: const Icon(Icons.add_circle, color: AppColors.primaryDark),
                 onTap: () {
@@ -215,7 +244,7 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
       setState(() {});
     }
 
-    _store.addOrder(
+    await _store.addOrder(
       borrowerName: 'أميرة',
       borrowerPhone: '0991234567',
       items: List.of(_selectedItems),
@@ -227,7 +256,7 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
     );
 
     if (_selectedPaymentMethod == PaymentMethod.cashOnDelivery) {
-      _store.addNotification(
+      await _store.addNotification(
         AppNotificationModel(
           id: 'N-${DateTime.now().millisecondsSinceEpoch}',
           title: 'تأكيد الدفع عند الاستلام',
@@ -270,6 +299,28 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
         foregroundColor: Colors.white,
         centerTitle: true,
         title: const Text('طلب استعارة'),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: SizedBox(
+            height: 48,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryDark,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: _submitOrder,
+              child: const Text(
+                'تأكيد طلب الاستعارة',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ),
       ),
       body: Form(
         key: _formKey,
@@ -315,7 +366,7 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            item.book.title,
+                            _bookTitle(item.book, isArabic: true),
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               color: AppColors.textDark,
@@ -332,14 +383,17 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                         ),
                       ],
                     ),
-                    Text(
-                      '\$${item.book.rentalPrice.toStringAsFixed(1)}/يوم • ${item.rentalDays} أيام • الإجمالي: \$${item.subtotal.toStringAsFixed(1)}',
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        '\$${item.book.rentalPrice.toStringAsFixed(1)}/day • ${item.rentalDays} days • Total: \$${item.subtotal.toStringAsFixed(1)}',
+                        style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                      ),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
                       onPressed: () => _pickReturnDate(index),
-                      icon: const Icon(Icons.calendar_today, size: 16, color: AppColors.primary),
+                      icon: const Icon(Icons.calendar_today, size: 16, color: AppColors.primaryDark),
                       label: Text(
                         'موعد الإرجاع: ${_formatDate(item.returnDate)}',
                         style: const TextStyle(color: AppColors.textDark),
@@ -365,7 +419,7 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                 hintText: 'أدخل العنوان / المدينة / موقع التسليم',
                 filled: true,
                 fillColor: AppColors.cardSurface,
-                prefixIcon: const Icon(Icons.location_on_outlined, color: AppColors.primary),
+                prefixIcon: const Icon(Icons.location_on_outlined, color: AppColors.primaryDark),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: const BorderSide(color: AppColors.borderLight),
@@ -394,31 +448,29 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.borderLight),
               ),
-              child: Column(
-                children: [
-                  RadioListTile<PaymentMethod>(
-                    title: const Text('عند الاستلام'),
-                    subtitle: const Text('يتم إرسال إشعار الدفع لصاحب المكتبة'),
-                    value: PaymentMethod.cashOnDelivery,
-                    groupValue: _selectedPaymentMethod,
-                    onChanged: (val) {
-                      if (val != null) setState(() => _selectedPaymentMethod = val);
-                    },
-                  ),
-                  const Divider(height: 1),
-                  RadioListTile<PaymentMethod>(
-                    title: const Text('من المحفظة (عملات التطبيق)'),
-                    subtitle: Text(
-                      'رصيدك: ${walletBalance.toStringAsFixed(0)} عملة'
-                          '${_lastTopUpStatus == WalletTopUpStatus.pending ? ' • طلب شحن قيد الموافقة' : ''}',
+              child: RadioGroup<PaymentMethod>(
+                groupValue: _selectedPaymentMethod,
+                onChanged: (val) {
+                  if (val != null) setState(() => _selectedPaymentMethod = val);
+                },
+                child: Column(
+                  children: [
+                    const RadioListTile<PaymentMethod>(
+                      title: Text('عند الاستلام'),
+                      subtitle: Text('يتم إرسال إشعار الدفع لصاحب المكتبة'),
+                      value: PaymentMethod.cashOnDelivery,
                     ),
-                    value: PaymentMethod.wallet,
-                    groupValue: _selectedPaymentMethod,
-                    onChanged: (val) {
-                      if (val != null) setState(() => _selectedPaymentMethod = val);
-                    },
-                  ),
-                ],
+                    const Divider(height: 1),
+                    RadioListTile<PaymentMethod>(
+                      title: const Text('من المحفظة (عملات التطبيق)'),
+                      subtitle: Text(
+                        'رصيدك: ${walletBalance.toStringAsFixed(0)} عملة'
+                            '${_lastTopUpStatus == WalletTopUpStatus.pending ? ' • طلب شحن قيد الموافقة' : ''}',
+                      ),
+                      value: PaymentMethod.wallet,
+                    ),
+                  ],
+                ),
               ),
             ),
             if (_selectedPaymentMethod == PaymentMethod.wallet && !hasEnoughWallet) ...[
@@ -436,7 +488,7 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                 hintText: 'ملاحظة إضافية للدفع (اختياري)',
                 filled: true,
                 fillColor: AppColors.cardSurface,
-                prefixIcon: const Icon(Icons.payment, color: AppColors.primary),
+                prefixIcon: const Icon(Icons.payment, color: AppColors.primaryDark),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: const BorderSide(color: AppColors.borderLight),
@@ -461,33 +513,18 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                     'المبلغ الإجمالي التقديري:',
                     style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark),
                   ),
-                  Text(
-                    '\$${_totalAmount.toStringAsFixed(1)}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primaryDark,
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      '\$${_totalAmount.toStringAsFixed(1)}',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primaryDark,
+                      ),
                     ),
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 48,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryDark,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: _submitOrder,
-                child: const Text(
-                  'تأكيد طلب الاستعارة',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
               ),
             ),
           ],
