@@ -4,9 +4,15 @@ import '../mock_orders_data.dart';
 import '../order_model.dart';
 import 'borrow_order_screen.dart';
 import 'notifications_screen.dart';
+import '../notification_model.dart';
 
 class MyOrdersScreen extends StatefulWidget {
-  const MyOrdersScreen({super.key});
+  final bool allowAdminOverride;
+
+  const MyOrdersScreen({
+    super.key,
+    this.allowAdminOverride = false,
+  });
 
   @override
   State<MyOrdersScreen> createState() => _MyOrdersScreenState();
@@ -34,7 +40,43 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
   String _formatDate(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  Widget _buildOrderCard(BorrowOrderModel order) {
+  String _bookTitle(dynamic book, {bool isArabic = true}) {
+    if (book == null) return '';
+    try {
+      final dynamic value = book.title;
+      if (value is Function) {
+        return value(isArabic).toString();
+      }
+      return value.toString();
+    } catch (_) {
+      return book.toString();
+    }
+  }
+
+  String _paymentMethodLabel(dynamic method) {
+    if (method == null) return '';
+    try {
+      final label = method.arabicLabel;
+      if (label != null) return label.toString();
+    } catch (_) {}
+    final normalized = method.toString().toLowerCase();
+    if (normalized.contains('wallet')) return 'من المحفظة';
+    if (normalized.contains('cash')) return 'عند الاستلام';
+    return method.toString();
+  }
+
+  Future<void> _confirmReceipt(BorrowOrderModel order) async {
+    await _store.updateOrderStatus(order.id, OrderStatus.received);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('تم تأكيد استلام الطلب #${order.id} ونقله إلى الأرشيف.')),
+    );
+  }
+
+  Widget _buildOrderCard(BorrowOrderModel order, {required bool isArchive}) {
+    final bool canConfirmReceipt =
+        !isArchive && order.orderStatus == OrderStatus.shipped;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
@@ -49,11 +91,14 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'طلب #${order.id}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textDark,
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  'ORD #${order.id}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textDark,
+                  ),
                 ),
               ),
               Container(
@@ -78,7 +123,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                 (item) => Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
-                '• ${item.book.title} (إرجاع: ${_formatDate(item.returnDate)})',
+                '• ${_bookTitle(item.book, isArabic: true)} (إرجاع: ${_formatDate(item.returnDate)})',
                 style: const TextStyle(color: AppColors.textDark, fontSize: 13),
               ),
             ),
@@ -88,42 +133,66 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
             'الموقع: ${order.location}',
             style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
-          Text(
-            'الدفع: ${order.paymentMethod} (${order.paymentStatus.arabicLabel}) • الإجمالي: \$${order.totalAmount.toStringAsFixed(1)}',
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(
+              '${_paymentMethodLabel(order.paymentMethod)} (${order.paymentStatus.arabicLabel}) • \$${order.totalAmount.toStringAsFixed(1)}',
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Text(
-                'تغيير حالة الطلب:',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: DropdownButtonFormField<OrderStatus>(
-                  value: order.orderStatus,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  ),
-                  items: OrderStatus.values
-                      .map(
-                        (st) => DropdownMenuItem(
-                      value: st,
-                      child: Text(st.arabicLabel, style: const TextStyle(fontSize: 13)),
-                    ),
-                  )
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      _store.updateOrderStatus(order.id, val);
-                    }
-                  },
+          if (canConfirmReceipt) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryDark,
+                  foregroundColor: Colors.white,
                 ),
+                onPressed: () => _confirmReceipt(order),
+                icon: const Icon(Icons.check_circle_outline, size: 18),
+                label: const Text('تأكيد الاستلام'),
               ),
-            ],
-          ),
+            ),
+          ] else if (widget.allowAdminOverride) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Text(
+                  'تغيير حالة الطلب:',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textDark,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: DropdownButtonFormField<OrderStatus>(
+                    isExpanded: true,
+                    initialValue: order.orderStatus,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    ),
+                    items: OrderStatus.values
+                        .map(
+                          (st) => DropdownMenuItem(
+                        value: st,
+                        child: Text(st.arabicLabel, style: const TextStyle(fontSize: 13)),
+                      ),
+                    )
+                        .toList(),
+                    onChanged: (val) async {
+                      if (val != null) {
+                        await _store.updateOrderStatus(order.id, val);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -131,6 +200,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final active = _store.activeOrders;
+    final archived = _store.archivedOrders;
+
     return DefaultTabController(
       length: 2,
       child: Scaffold(
@@ -145,7 +217,11 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
               icon: const Icon(Icons.notifications_outlined),
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const NotificationsScreen(
+                    role: NotificationTargetRole.borrower,
+                  ),
+                ),
               ),
             ),
           ],
@@ -171,23 +247,29 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         ),
         body: TabBarView(
           children: [
-            _store.activeOrders.isEmpty
+            active.isEmpty
                 ? const Center(
-              child: Text('لا توجد طلبات حالية.', style: TextStyle(color: AppColors.textMuted)),
+              child: Text(
+                'لا توجد طلبات حالية.',
+                style: TextStyle(color: AppColors.textMuted),
+              ),
             )
                 : ListView.builder(
               padding: const EdgeInsets.all(16),
-              itemCount: _store.activeOrders.length,
-              itemBuilder: (_, i) => _buildOrderCard(_store.activeOrders[i]),
+              itemCount: active.length,
+              itemBuilder: (_, i) => _buildOrderCard(active[i], isArchive: false),
             ),
-            _store.archivedOrders.isEmpty
+            archived.isEmpty
                 ? const Center(
-              child: Text('الأرشيف فارغ حالياً.', style: TextStyle(color: AppColors.textMuted)),
+              child: Text(
+                'الأرشيف فارغ حالياً.',
+                style: TextStyle(color: AppColors.textMuted),
+              ),
             )
                 : ListView.builder(
               padding: const EdgeInsets.all(16),
-              itemCount: _store.archivedOrders.length,
-              itemBuilder: (_, i) => _buildOrderCard(_store.archivedOrders[i]),
+              itemCount: archived.length,
+              itemBuilder: (_, i) => _buildOrderCard(archived[i], isArchive: true),
             ),
           ],
         ),
