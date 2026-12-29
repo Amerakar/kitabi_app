@@ -29,36 +29,68 @@ class OrdersMockStore extends ChangeNotifier {
   List<WalletTopUpRequest> get topUpRequests =>
       List.unmodifiable(_topUpRequests);
 
+  String _bookTitle(dynamic book, {bool isArabic = true}) {
+    if (book == null) return '';
+    try {
+      final dynamic value = book.title;
+      if (value is Function) {
+        return value(isArabic).toString();
+      }
+      return value.toString();
+    } catch (_) {
+      return book.toString();
+    }
+  }
+
+  String _daysLabel(int days) {
+    if (days == 1) return 'يوم واحد';
+    if (days == 2) return 'يومان';
+    if (days >= 3 && days <= 10) return '$days أيام';
+    return '$days يوماً';
+  }
+
   final List<BookModel> sampleBooks = [
-    const BookModel(
+    BookModel(
       id: 'b1',
-      title: 'البرمجة النظيفة ببساطة',
-      author: 'د. طارق منصور',
-      categoryName: 'برمجة',
+      titleAr: 'البرمجة النظيفة ببساطة',
+      titleEn: 'Clean Programming Made Simple',
+      authorAr: 'د. طارق منصور',
+      authorEn: 'Dr. Tarek Mansour',
+      categoryAr: 'برمجة',
+      categoryEn: 'Programming',
       coverUrl: '',
-      description: 'دليل عملي لكتابة كود واضح وقابل للصيانة مع أمثلة تطبيقية.',
-      rentalPrice: 2.5,
+      descriptionAr: 'دليل عملي لكتابة كود واضح وقابل للصيانة مع أمثلة تطبيقية.',
+      descriptionEn: 'Practical guide to writing clean, maintainable code.',
+      rentalPriceUsd: 2.5,
       availableCopies: 4,
       isFavorite: true,
     ),
-    const BookModel(
+    BookModel(
       id: 'b2',
-      title: 'أساسيات تصميم الواجهات',
-      author: 'سلمى الحسن',
-      categoryName: 'تصميم',
+      titleAr: 'أساسيات تصميم الواجهات',
+      titleEn: 'UI Design Fundamentals',
+      authorAr: 'سلمى الحسن',
+      authorEn: 'Salma Al-Hassan',
+      categoryAr: 'تصميم',
+      categoryEn: 'Design',
       coverUrl: '',
-      description: 'قواعد الألوان والتباين والطباعة لبناء واجهات جذابة.',
-      rentalPrice: 2.0,
+      descriptionAr: 'قواعد الألوان والتباين والطباعة لبناء واجهات جذابة.',
+      descriptionEn: 'Color, contrast, and typography rules for modern UI.',
+      rentalPriceUsd: 2.0,
       availableCopies: 3,
     ),
-    const BookModel(
+    BookModel(
       id: 'b3',
-      title: 'معمارية الحواسيب والشبكات',
-      author: 'م. كريم النجار',
-      categoryName: 'هندسة',
+      titleAr: 'معمارية الحواسيب والشبكات',
+      titleEn: 'Computer & Network Architecture',
+      authorAr: 'م. كريم النجار',
+      authorEn: 'Eng. Kareem Al-Najjar',
+      categoryAr: 'هندسة',
+      categoryEn: 'Engineering',
       coverUrl: '',
-      description: 'شرح مبسط لبنية المعالجات والدوائر المنطقية والشبكات.',
-      rentalPrice: 3.0,
+      descriptionAr: 'شرح مبسط لبنية المعالجات والدوائر المنطقية والشبكات.',
+      descriptionEn: 'Clear overview of processors, logic circuits, and networks.',
+      rentalPriceUsd: 3.0,
       availableCopies: 2,
     ),
   ];
@@ -70,14 +102,18 @@ class OrdersMockStore extends ChangeNotifier {
       borrowerPhone: '0991234567',
       items: [
         BorrowedBookItem(
-          book: const BookModel(
+          book: BookModel(
             id: 'b1',
-            title: 'البرمجة النظيفة ببساطة',
-            author: 'د. طارق منصور',
-            categoryName: 'برمجة',
+            titleAr: 'البرمجة النظيفة ببساطة',
+            titleEn: 'Clean Programming Made Simple',
+            authorAr: 'د. طارق منصور',
+            authorEn: 'Dr. Tarek Mansour',
+            categoryAr: 'برمجة',
+            categoryEn: 'Programming',
             coverUrl: '',
-            description: 'دليل عملي لكتابة كود واضح.',
-            rentalPrice: 2.5,
+            descriptionAr: 'دليل عملي لكتابة كود واضح.',
+            descriptionEn: 'Practical guide to clean code.',
+            rentalPriceUsd: 2.5,
             availableCopies: 4,
           ),
           returnDate: DateTime.now().add(const Duration(days: 3)),
@@ -96,14 +132,18 @@ class OrdersMockStore extends ChangeNotifier {
       borrowerPhone: '0991234567',
       items: [
         BorrowedBookItem(
-          book: const BookModel(
+          book: BookModel(
             id: 'b2',
-            title: 'أساسيات تصميم الواجهات',
-            author: 'سلمى الحسن',
-            categoryName: 'تصميم',
+            titleAr: 'أساسيات تصميم الواجهات',
+            titleEn: 'UI Design Fundamentals',
+            authorAr: 'سلمى الحسن',
+            authorEn: 'Salma Al-Hassan',
+            categoryAr: 'تصميم',
+            categoryEn: 'Design',
             coverUrl: '',
-            description: 'قواعد الألوان والطباعة.',
-            rentalPrice: 2.0,
+            descriptionAr: 'قواعد الألوان والطباعة.',
+            descriptionEn: 'Color and typography rules.',
+            rentalPriceUsd: 2.0,
             availableCopies: 3,
           ),
           returnDate: DateTime.now().subtract(const Duration(days: 2)),
@@ -147,7 +187,7 @@ class OrdersMockStore extends ChangeNotifier {
   List<AppNotificationModel> notificationsFor(NotificationTargetRole role) =>
       _notifications.where((n) => n.targetRole == role).toList();
 
-  void addNotification(AppNotificationModel notification) {
+  Future<void> addNotification(AppNotificationModel notification) async {
     _notifications.insert(0, notification);
     notifyListeners();
   }
@@ -208,16 +248,28 @@ class OrdersMockStore extends ChangeNotifier {
     return true;
   }
 
-  void addOrder({
+  String _nextOrderId() {
+    int maxNum = 103;
+    for (final order in _orders) {
+      final match = RegExp(r'ORD-(\d+)').firstMatch(order.id);
+      if (match != null) {
+        final n = int.tryParse(match.group(1) ?? '') ?? 0;
+        if (n > maxNum) maxNum = n;
+      }
+    }
+    return 'ORD-${maxNum + 1}';
+  }
+
+  Future<void> addOrder({
     required String borrowerName,
     required String borrowerPhone,
     required List<BorrowedBookItem> items,
     required String location,
     required String paymentMethod,
     required String paymentDetails,
-  }) {
+  }) async {
     final newOrder = BorrowOrderModel(
-      id: 'ORD-${102 + _orders.length}',
+      id: _nextOrderId(),
       borrowerName: borrowerName,
       borrowerPhone: borrowerPhone,
       items: items,
@@ -246,12 +298,13 @@ class OrdersMockStore extends ChangeNotifier {
 
     for (final item in items) {
       final remainingDays = item.rentalDays;
+      final title = _bookTitle(item.book, isArabic: true);
       _notifications.insert(
         0,
         AppNotificationModel(
           id: 'N-${DateTime.now().millisecondsSinceEpoch}-${item.book.id}',
           title: 'مدة الإرجاع المتبقية',
-          body: 'مدة الاستعارة المحددة لكتاب "${item.book.title}" هي $remainingDays يوم.',
+          body: 'مدة الاستعارة المحددة لكتاب "$title" هي ${_daysLabel(remainingDays)}.',
           targetRole: NotificationTargetRole.borrower,
           createdAt: DateTime.now(),
         ),
@@ -261,7 +314,12 @@ class OrdersMockStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateOrderStatus(String orderId, OrderStatus newStatus) {
+  bool _shouldArchiveStatus(OrderStatus status) {
+    final name = status.name.toLowerCase();
+    return name == 'received' || name == 'delivered' || name == 'returned';
+  }
+
+  Future<void> updateOrderStatus(String orderId, OrderStatus newStatus) async {
     final index = _orders.indexWhere((o) => o.id == orderId);
     if (index == -1) return;
 
@@ -275,31 +333,25 @@ class OrdersMockStore extends ChangeNotifier {
           final currentBook = sampleBooks[bookIndex];
           final updatedCopies = (currentBook.availableCopies - item.quantity)
               .clamp(0, currentBook.availableCopies);
-          sampleBooks[bookIndex] = BookModel(
-            id: currentBook.id,
-            title: currentBook.title,
-            author: currentBook.author,
-            categoryName: currentBook.categoryName,
-            coverUrl: currentBook.coverUrl,
-            description: currentBook.description,
-            rentalPrice: currentBook.rentalPrice,
+          sampleBooks[bookIndex] = currentBook.copyWith(
             availableCopies: updatedCopies,
-            isFavorite: currentBook.isFavorite,
-            isPopular: currentBook.isPopular,
-            isNewArrival: currentBook.isNewArrival,
           );
         }
       }
     }
 
+    final shouldArchive = _shouldArchiveStatus(newStatus);
     _orders[index] = currentOrder.copyWith(
       orderStatus: newStatus,
-      isArchived: newStatus == OrderStatus.received ? true : currentOrder.isArchived,
+      isArchived: shouldArchive ? true : false,
     );
     notifyListeners();
   }
 
-  void updatePaymentStatus(String orderId, PaymentStatus newPaymentStatus) {
+  Future<void> updatePaymentStatus(
+      String orderId,
+      PaymentStatus newPaymentStatus,
+      ) async {
     final index = _orders.indexWhere((o) => o.id == orderId);
     if (index == -1) return;
 
