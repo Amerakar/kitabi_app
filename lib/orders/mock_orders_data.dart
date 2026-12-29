@@ -29,13 +29,33 @@ class OrdersMockStore extends ChangeNotifier {
   List<WalletTopUpRequest> get topUpRequests =>
       List.unmodifiable(_topUpRequests);
 
+  String _bookTitle(dynamic book, {bool isArabic = true}) {
+    if (book == null) return '';
+    try {
+      final dynamic value = book.title;
+      if (value is Function) {
+        return value(isArabic).toString();
+      }
+      return value.toString();
+    } catch (_) {
+      return book.toString();
+    }
+  }
+
+  String _daysLabel(int days) {
+    if (days == 1) return 'يوم واحد';
+    if (days == 2) return 'يومان';
+    if (days >= 3 && days <= 10) return '$days أيام';
+    return '$days يوماً';
+  }
+
   final List<BookModel> sampleBooks = [
     BookModel(
       id: 'b1',
       titleAr: 'البرمجة النظيفة ببساطة',
-      titleEn: 'Clean Code Made Simple',
+      titleEn: 'Clean Programming Made Simple',
       authorAr: 'د. طارق منصور',
-      authorEn: 'Dr. Tariq Mansour',
+      authorEn: 'Dr. Tarek Mansour',
       categoryAr: 'برمجة',
       categoryEn: 'Programming',
       descriptionAr: 'دليل عملي لكتابة كود واضح وقابل للصيانة مع أمثلة تطبيقية.',
@@ -53,20 +73,20 @@ class OrdersMockStore extends ChangeNotifier {
       categoryAr: 'تصميم',
       categoryEn: 'Design',
       descriptionAr: 'قواعد الألوان والتباين والطباعة لبناء واجهات جذابة.',
-      descriptionEn: 'Color, contrast, and typography rules for UI.',
+      descriptionEn: 'Color, contrast, and typography rules for modern UI.',
       rentalPricePerDay: 2.0,
       availableQuantity: 3,
     ),
     BookModel(
       id: 'b3',
       titleAr: 'معمارية الحواسيب والشبكات',
-      titleEn: 'Computer Architecture & Networks',
+      titleEn: 'Computer & Network Architecture',
       authorAr: 'م. كريم النجار',
-      authorEn: 'Eng. Karim Al-Najjar',
+      authorEn: 'Eng. Kareem Al-Najjar',
       categoryAr: 'هندسة',
       categoryEn: 'Engineering',
       descriptionAr: 'شرح مبسط لبنية المعالجات والدوائر المنطقية والشبكات.',
-      descriptionEn: 'Simplified guide to processors, logic circuits, and networks.',
+      descriptionEn: 'Clear overview of processors, logic circuits, and networks.',
       rentalPricePerDay: 3.0,
       availableQuantity: 2,
     ),
@@ -82,9 +102,9 @@ class OrdersMockStore extends ChangeNotifier {
           book: BookModel(
             id: 'b1',
             titleAr: 'البرمجة النظيفة ببساطة',
-            titleEn: 'Clean Code Made Simple',
+            titleEn: 'Clean Programming Made Simple',
             authorAr: 'د. طارق منصور',
-            authorEn: 'Dr. Tariq Mansour',
+            authorEn: 'Dr. Tarek Mansour',
             categoryAr: 'برمجة',
             categoryEn: 'Programming',
             descriptionAr: 'دليل عملي لكتابة كود واضح.',
@@ -162,7 +182,7 @@ class OrdersMockStore extends ChangeNotifier {
   List<AppNotificationModel> notificationsFor(NotificationTargetRole role) =>
       _notifications.where((n) => n.targetRole == role).toList();
 
-  void addNotification(AppNotificationModel notification) {
+  Future<void> addNotification(AppNotificationModel notification) async {
     _notifications.insert(0, notification);
     notifyListeners();
   }
@@ -223,16 +243,28 @@ class OrdersMockStore extends ChangeNotifier {
     return true;
   }
 
-  void addOrder({
+  String _nextOrderId() {
+    int maxNum = 103;
+    for (final order in _orders) {
+      final match = RegExp(r'ORD-(\d+)').firstMatch(order.id);
+      if (match != null) {
+        final n = int.tryParse(match.group(1) ?? '') ?? 0;
+        if (n > maxNum) maxNum = n;
+      }
+    }
+    return 'ORD-${maxNum + 1}';
+  }
+
+  Future<void> addOrder({
     required String borrowerName,
     required String borrowerPhone,
     required List<BorrowedBookItem> items,
     required String location,
     required String paymentMethod,
     required String paymentDetails,
-  }) {
+  }) async {
     final newOrder = BorrowOrderModel(
-      id: 'ORD-${102 + _orders.length}',
+      id: _nextOrderId(),
       borrowerName: borrowerName,
       borrowerPhone: borrowerPhone,
       items: items,
@@ -261,12 +293,13 @@ class OrdersMockStore extends ChangeNotifier {
 
     for (final item in items) {
       final remainingDays = item.rentalDays;
+      final title = _bookTitle(item.book, isArabic: true);
       _notifications.insert(
         0,
         AppNotificationModel(
           id: 'N-${DateTime.now().millisecondsSinceEpoch}-${item.book.id}',
           title: 'مدة الإرجاع المتبقية',
-          body: 'مدة الاستعارة المحددة لكتاب "${item.book.titleAr}" هي $remainingDays يوم.',
+          body: 'مدة الاستعارة المحددة لكتاب "$title" هي ${_daysLabel(remainingDays)}.',
           targetRole: NotificationTargetRole.borrower,
           createdAt: DateTime.now(),
         ),
@@ -276,7 +309,12 @@ class OrdersMockStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateOrderStatus(String orderId, OrderStatus newStatus) {
+  bool _shouldArchiveStatus(OrderStatus status) {
+    final name = status.name.toLowerCase();
+    return name == 'received' || name == 'delivered' || name == 'returned';
+  }
+
+  Future<void> updateOrderStatus(String orderId, OrderStatus newStatus) async {
     final index = _orders.indexWhere((o) => o.id == orderId);
     if (index == -1) return;
 
@@ -288,23 +326,27 @@ class OrdersMockStore extends ChangeNotifier {
         final bookIndex = sampleBooks.indexWhere((b) => b.id == item.book.id);
         if (bookIndex != -1) {
           final currentBook = sampleBooks[bookIndex];
-          final updatedCopies = (currentBook.availableQuantity - item.quantity)
+          final updatedQuantity = (currentBook.availableQuantity - item.quantity)
               .clamp(0, currentBook.availableQuantity);
           sampleBooks[bookIndex] = currentBook.copyWith(
-            availableQuantity: updatedCopies,
+            availableQuantity: updatedQuantity,
           );
         }
       }
     }
 
+    final shouldArchive = _shouldArchiveStatus(newStatus);
     _orders[index] = currentOrder.copyWith(
       orderStatus: newStatus,
-      isArchived: newStatus == OrderStatus.received ? true : currentOrder.isArchived,
+      isArchived: shouldArchive ? true : false,
     );
     notifyListeners();
   }
 
-  void updatePaymentStatus(String orderId, PaymentStatus newPaymentStatus) {
+  Future<void> updatePaymentStatus(
+    String orderId,
+    PaymentStatus newPaymentStatus,
+  ) async {
     final index = _orders.indexWhere((o) => o.id == orderId);
     if (index == -1) return;
 

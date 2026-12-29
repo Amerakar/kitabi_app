@@ -5,11 +5,16 @@ import '../notification_model.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final NotificationTargetRole initialRole;
+  final bool allowRoleSwitch;
 
   const NotificationsScreen({
     super.key,
+    NotificationTargetRole? role,
     this.initialRole = NotificationTargetRole.borrower,
-  });
+    this.allowRoleSwitch = false,
+  }) : _resolvedRole = role ?? initialRole;
+
+  final NotificationTargetRole _resolvedRole;
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -22,7 +27,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
-    _currentRole = widget.initialRole;
+    _currentRole = widget._resolvedRole;
     _store.addListener(_refresh);
   }
 
@@ -46,53 +51,63 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         backgroundColor: AppColors.primaryDark,
         foregroundColor: Colors.white,
         centerTitle: true,
-        title: const Text('الإشعارات'),
+        title: Text(
+          _currentRole == NotificationTargetRole.librarian
+              ? 'إشعارات صاحب المكتبة'
+              : 'الإشعارات',
+        ),
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: ChoiceChip(
-                    label: const Center(child: Text('إشعارات المستعير')),
-                    selected: _currentRole == NotificationTargetRole.borrower,
-                    selectedColor: AppColors.primaryDark,
-                    labelStyle: TextStyle(
-                      color: _currentRole == NotificationTargetRole.borrower
-                          ? Colors.white
-                          : AppColors.textDark,
+          if (widget.allowRoleSwitch)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ChoiceChip(
+                      showCheckmark: false,
+                      label: const Center(child: Text('إشعارات المستعير')),
+                      selected: _currentRole == NotificationTargetRole.borrower,
+                      selectedColor: AppColors.primaryDark,
+                      labelStyle: TextStyle(
+                        color: _currentRole == NotificationTargetRole.borrower
+                            ? Colors.white
+                            : AppColors.textDark,
+                      ),
+                      onSelected: (_) =>
+                          setState(() => _currentRole = NotificationTargetRole.borrower),
                     ),
-                    onSelected: (_) =>
-                        setState(() => _currentRole = NotificationTargetRole.borrower),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ChoiceChip(
-                    label: const Center(child: Text('إشعارات صاحب المكتبة')),
-                    selected: _currentRole == NotificationTargetRole.librarian,
-                    selectedColor: AppColors.primaryDark,
-                    labelStyle: TextStyle(
-                      color: _currentRole == NotificationTargetRole.librarian
-                          ? Colors.white
-                          : AppColors.textDark,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ChoiceChip(
+                      showCheckmark: false,
+                      label: const Center(child: Text('إشعارات صاحب المكتبة')),
+                      selected: _currentRole == NotificationTargetRole.librarian,
+                      selectedColor: AppColors.primaryDark,
+                      labelStyle: TextStyle(
+                        color: _currentRole == NotificationTargetRole.librarian
+                            ? Colors.white
+                            : AppColors.textDark,
+                      ),
+                      onSelected: (_) =>
+                          setState(() => _currentRole = NotificationTargetRole.librarian),
                     ),
-                    onSelected: (_) =>
-                        setState(() => _currentRole = NotificationTargetRole.librarian),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           Expanded(
             child: list.isEmpty
                 ? const Center(
-              child: Text('لا توجد إشعارات حالياً.', style: TextStyle(color: AppColors.textMuted)),
+              child: Text(
+                'لا توجد إشعارات حالياً.',
+                style: TextStyle(color: AppColors.textMuted),
+              ),
             )
                 : ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.all(16),
               itemCount: list.length,
               itemBuilder: (_, idx) {
                 final n = list[idx];
@@ -102,7 +117,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     color: n.isRead ? AppColors.cardSurface : AppColors.surfaceTint,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: n.isRead ? AppColors.borderLight : AppColors.primary,
+                      color: n.isRead ? AppColors.borderLight : AppColors.primaryDark,
                     ),
                   ),
                   child: ListTile(
