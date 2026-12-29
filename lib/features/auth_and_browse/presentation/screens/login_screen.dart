@@ -37,21 +37,30 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  bool _isOwnerRole(String? role) {
+    final normalized = (role ?? '').trim().toLowerCase();
+    return normalized == 'owner' || normalized == 'admin';
+  }
+
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
 
-    // نقطة ربط مستقبلية مع Backend لتسجيل الدخول واستلام التوكن
+    // نقطة ربط مستقبلية مع Backend (POST /auth/login) لاستلام التوكن والدور (owner / borrower)
     await Future.delayed(const Duration(milliseconds: 600));
 
     final email = _emailController.text.trim();
     final derivedName = email.split('@').first;
+
+    // اختبار محلي مؤقت فقط؛ عند ربط الـ API يُستبدل بـ response.user.role
+    final isDemoOwner = email.toLowerCase() == 'admin@kitabi.com';
+
     final loggedInUser = UserModel(
       id: 'user_${DateTime.now().millisecondsSinceEpoch}',
       name: derivedName.isEmpty ? 'User' : derivedName,
       email: email,
-      role: 'borrower',
+      role: isDemoOwner ? 'owner' : 'borrower',
       token: 'session_token_demo',
     );
 
@@ -62,6 +71,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!mounted) return;
     setState(() => _isLoading = false);
+
+    if (_isOwnerRole(loggedInUser.role)) {
+      Navigator.pushReplacementNamed(context, '/admin');
+      return;
+    }
 
     Navigator.pushReplacement(
       context,

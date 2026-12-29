@@ -4,16 +4,47 @@ import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/session/app_session_controller.dart';
 import '../../../../models/book_model.dart';
 import 'book_details_screen.dart';
-import 'login_screen.dart';
+import 'profile_screen.dart';
+
+/// متحكم محفظة خفيف (يبدأ بـ 20 عملة).
+/// يُفضّل نقله لاحقاً إلى `lib/core/wallet/wallet_controller.dart` وتمريره من `main.dart`.
+class WalletController extends ChangeNotifier {
+  int _coins;
+  final List<String> _history = [];
+
+  WalletController({int initialCoins = 20}) : _coins = initialCoins;
+
+  int get coins => _coins;
+  List<String> get history => List.unmodifiable(_history);
+
+  bool canAfford(int cost) => cost >= 0 && _coins >= cost;
+
+  bool trySpendCoins(int cost, {String? reason}) {
+    if (cost < 0 || _coins < cost) return false;
+    _coins -= cost;
+    _history.insert(0, '-$cost ${reason ?? 'Borrow'}');
+    notifyListeners();
+    return true;
+  }
+
+  void refundCoins(int amount, {String? reason}) {
+    if (amount <= 0) return;
+    _coins += amount;
+    _history.insert(0, '+$amount ${reason ?? 'Refund'}');
+    notifyListeners();
+  }
+}
 
 class MainShellScreen extends StatefulWidget {
   final LocaleController localeController;
   final AppSessionController sessionController;
+  final WalletController? walletController;
 
   const MainShellScreen({
     super.key,
     required this.localeController,
     required this.sessionController,
+    this.walletController,
   });
 
   @override
@@ -22,32 +53,175 @@ class MainShellScreen extends StatefulWidget {
 
 class _MainShellScreenState extends State<MainShellScreen> {
   int _currentIndex = 0;
+  late final WalletController _walletController;
+  late final bool _ownsWallet;
 
   bool get _isArabic => widget.localeController.isArabic;
 
   @override
+  void initState() {
+    super.initState();
+    _ownsWallet = widget.walletController == null;
+    _walletController =
+        widget.walletController ?? WalletController(initialCoins: 20);
+  }
+
+  @override
+  void dispose() {
+    if (_ownsWallet) {
+      _walletController.dispose();
+    }
+    super.dispose();
+  }
+
+  void _openProfileScreen(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProfileScreen(
+          localeController: widget.localeController,
+          sessionController: widget.sessionController,
+          walletController: _walletController,
+        ),
+      ),
+    );
+  }
+
+  void _showWalletSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.cardSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) {
+        return AnimatedBuilder(
+          animation: _walletController,
+          builder: (context, __) {
+            return Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.account_balance_wallet_rounded,
+                        color: AppColors.primaryDark,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        _isArabic ? 'محفظة العملات' : 'Coin Wallet',
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceTint,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '${_walletController.coins} ${_isArabic ? 'عملة' : 'coins'}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  if (_walletController.history.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        _isArabic
+                            ? 'لا توجد عمليات خصم بعد. رصيدك الابتدائي 20 عملة.'
+                            : 'No transactions yet. Starting balance is 20 coins.',
+                        style: const TextStyle(color: AppColors.textMuted),
+                      ),
+                    )
+                  else
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 180),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: _walletController.history.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (_, i) => ListTile(
+                          dense: true,
+                          leading: const Icon(
+                            Icons.history_rounded,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
+                          title: Text(_walletController.history[i]),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: widget.sessionController,
+      animation: Listenable.merge([
+        widget.sessionController,
+        _walletController,
+      ]),
       builder: (context, _) {
         final pages = [
           _BrowseTab(
             localeController: widget.localeController,
             sessionController: widget.sessionController,
+            walletController: _walletController,
+            onOpenWallet: () => _showWalletSheet(context),
+            onOpenProfile: () => _openProfileScreen(context),
           ),
           _FavoritesTab(
             localeController: widget.localeController,
             sessionController: widget.sessionController,
+            walletController: _walletController,
+            onOpenWallet: () => _showWalletSheet(context),
+            onOpenProfile: () => _openProfileScreen(context),
           ),
-          _ProfileTab(
-            localeController: widget.localeController,
-            sessionController: widget.sessionController,
+          _OrdersTabPlaceholder(
+            isArabic: _isArabic,
+            coins: _walletController.coins,
+            onToggleLanguage: widget.localeController.toggleLanguage,
+            onOpenWallet: () => _showWalletSheet(context),
+            onOpenProfile: () => _openProfileScreen(context),
+          ),
+          _NotificationsTabPlaceholder(
+            isArabic: _isArabic,
+            coins: _walletController.coins,
+            onToggleLanguage: widget.localeController.toggleLanguage,
+            onOpenWallet: () => _showWalletSheet(context),
+            onOpenProfile: () => _openProfileScreen(context),
           ),
         ];
 
         return Scaffold(
           backgroundColor: AppColors.background,
-          body: pages[_currentIndex],
+          body: IndexedStack(
+            index: _currentIndex,
+            children: pages,
+          ),
           bottomNavigationBar: BottomNavigationBar(
             currentIndex: _currentIndex,
             onTap: (index) => setState(() => _currentIndex = index),
@@ -67,9 +241,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 label: _isArabic ? 'المفضلة' : 'Favorites',
               ),
               BottomNavigationBarItem(
-                icon: const Icon(Icons.person_outline_rounded),
-                activeIcon: const Icon(Icons.person_rounded),
-                label: _isArabic ? 'حسابي' : 'Profile',
+                icon: const Icon(Icons.receipt_long_outlined),
+                activeIcon: const Icon(Icons.receipt_long_rounded),
+                label: _isArabic ? 'الطلبات' : 'Orders',
+              ),
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.notifications_none_rounded),
+                activeIcon: const Icon(Icons.notifications_rounded),
+                label: _isArabic ? 'الإشعارات' : 'Alerts',
               ),
             ],
           ),
@@ -79,13 +258,113 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 }
 
+class _TopShellAppBar extends StatelessWidget implements PreferredSizeWidget {
+  final String title;
+  final bool isArabic;
+  final int coins;
+  final VoidCallback onToggleLanguage;
+  final VoidCallback onOpenWallet;
+  final VoidCallback onOpenProfile;
+
+  const _TopShellAppBar({
+    required this.title,
+    required this.isArabic,
+    required this.coins,
+    required this.onToggleLanguage,
+    required this.onOpenWallet,
+    required this.onOpenProfile,
+  });
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      backgroundColor: AppColors.primaryDark,
+      foregroundColor: AppColors.background,
+      centerTitle: false,
+      automaticallyImplyLeading: false,
+      titleSpacing: 14,
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 18,
+        ),
+      ),
+      actions: [
+        InkWell(
+          onTap: onOpenWallet,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: AppColors.background.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: AppColors.background.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.monetization_on_rounded,
+                  size: 18,
+                  color: Colors.amber,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '$coins',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        TextButton(
+          onPressed: onToggleLanguage,
+          child: Text(
+            isArabic ? 'EN' : 'AR',
+            style: const TextStyle(
+              color: AppColors.background,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 6),
+          child: IconButton(
+            tooltip: isArabic ? 'حسابي' : 'Profile',
+            onPressed: onOpenProfile,
+            icon: const Icon(Icons.account_circle_outlined, size: 26),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _BrowseTab extends StatefulWidget {
   final LocaleController localeController;
   final AppSessionController sessionController;
+  final WalletController walletController;
+  final VoidCallback onOpenWallet;
+  final VoidCallback onOpenProfile;
 
   const _BrowseTab({
     required this.localeController,
     required this.sessionController,
+    required this.walletController,
+    required this.onOpenWallet,
+    required this.onOpenProfile,
   });
 
   @override
@@ -148,40 +427,50 @@ class _BrowseTabState extends State<_BrowseTab> {
     }).toList();
   }
 
+  Map<String, List<BookModel>> _groupByCategory(List<BookModel> books) {
+    final map = <String, List<BookModel>>{};
+    for (final book in books) {
+      final key = _isArabic ? book.categoryAr : book.categoryEn;
+      map.putIfAbsent(key, () => []).add(book);
+    }
+    return map;
+  }
+
+  void _openBookDetails(BookModel book) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BookDetailsScreen(
+          bookId: book.id,
+          localeController: widget.localeController,
+          sessionController: widget.sessionController,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final allBooks = widget.sessionController.books;
     final filtered = _filterBooks(allBooks);
     final categories = _categoryKeys(allBooks);
+    final grouped = _groupByCategory(filtered);
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: AppColors.background,
-        title: Text(
-          _isArabic ? 'مكتبة الكتب' : 'Book Library',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        actions: [
-          TextButton.icon(
-            onPressed: widget.localeController.toggleLanguage,
-            icon: const Icon(Icons.language, color: AppColors.background, size: 18),
-            label: Text(
-              _isArabic ? 'EN' : 'AR',
-              style: const TextStyle(
-                color: AppColors.background,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
+      appBar: _TopShellAppBar(
+        title: _isArabic ? 'مكتبة الكتب' : 'Book Library',
+        isArabic: _isArabic,
+        coins: widget.walletController.coins,
+        onToggleLanguage: widget.localeController.toggleLanguage,
+        onOpenWallet: widget.onOpenWallet,
+        onOpenProfile: widget.onOpenProfile,
       ),
       body: Column(
         children: [
           Container(
             color: AppColors.cardSurface,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(
               children: [
                 TextField(
@@ -203,7 +492,7 @@ class _BrowseTabState extends State<_BrowseTab> {
                           ),
                     filled: true,
                     fillColor: AppColors.background,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: const BorderSide(color: AppColors.borderLight),
@@ -211,10 +500,6 @@ class _BrowseTabState extends State<_BrowseTab> {
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: const BorderSide(color: AppColors.borderLight),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
                     ),
                   ),
                 ),
@@ -245,11 +530,6 @@ class _BrowseTabState extends State<_BrowseTab> {
                                 fontWeight: FontWeight.w600,
                                 fontSize: 12,
                               ),
-                              side: BorderSide(
-                                color: selected
-                                    ? AppColors.primaryDark
-                                    : AppColors.borderLight,
-                              ),
                             );
                           },
                         ),
@@ -262,13 +542,6 @@ class _BrowseTabState extends State<_BrowseTab> {
                       onSelected: (v) => setState(() => _onlyAvailable = v),
                       selectedColor: AppColors.badgeSoftGreen,
                       checkmarkColor: AppColors.availableGreen,
-                      labelStyle: TextStyle(
-                        color: _onlyAvailable
-                            ? AppColors.availableGreen
-                            : AppColors.textMuted,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
                     ),
                   ],
                 ),
@@ -285,31 +558,32 @@ class _BrowseTabState extends State<_BrowseTab> {
                       style: const TextStyle(color: AppColors.textMuted),
                     ),
                   )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final book = filtered[index];
-                      return _WattpadBookCard(
-                        book: book,
+                : ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    children: [
+                      _CategoryShelfSection(
+                        title: _isArabic ? 'مقترحات من أجلك' : 'Picked for You',
+                        books: filtered,
                         isArabic: _isArabic,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => BookDetailsScreen(
-                                bookId: book.id,
-                                localeController: widget.localeController,
-                                sessionController: widget.sessionController,
-                              ),
-                            ),
-                          );
-                        },
-                        onToggleFavorite: () =>
-                            widget.sessionController.toggleFavorite(book.id),
-                      );
-                    },
+                        onTapBook: _openBookDetails,
+                        onToggleFavorite: (id) =>
+                            widget.sessionController.toggleFavorite(id),
+                      ),
+                      const SizedBox(height: 18),
+                      ...grouped.entries.map(
+                        (entry) => Padding(
+                          padding: const EdgeInsets.only(bottom: 18),
+                          child: _CategoryShelfSection(
+                            title: entry.key,
+                            books: entry.value,
+                            isArabic: _isArabic,
+                            onTapBook: _openBookDetails,
+                            onToggleFavorite: (id) =>
+                                widget.sessionController.toggleFavorite(id),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
           ),
         ],
@@ -318,13 +592,236 @@ class _BrowseTabState extends State<_BrowseTab> {
   }
 }
 
+class _CategoryShelfSection extends StatelessWidget {
+  final String title;
+  final List<BookModel> books;
+  final bool isArabic;
+  final ValueChanged<BookModel> onTapBook;
+  final ValueChanged<String> onToggleFavorite;
+
+  const _CategoryShelfSection({
+    required this.title,
+    required this.books,
+    required this.isArabic,
+    required this.onTapBook,
+    required this.onToggleFavorite,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${books.length}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 235,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: books.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final book = books[index];
+              final coinCost = book.rentalPricePerDay.ceil();
+              return SizedBox(
+                width: 138,
+                child: InkWell(
+                  onTap: () => onTapBook(book),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            _BookCoverBox(
+                              book: book,
+                              isArabic: isArabic,
+                            ),
+                            Positioned(
+                              top: 6,
+                              right: 6,
+                              child: InkWell(
+                                onTap: () => onToggleFavorite(book.id),
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.cardSurface.withValues(alpha: 0.92),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    book.isFavorite
+                                        ? Icons.favorite_rounded
+                                        : Icons.favorite_border_rounded,
+                                    size: 16,
+                                    color: book.isFavorite
+                                        ? AppColors.favoriteRose
+                                        : AppColors.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 6,
+                              left: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryDark.withValues(alpha: 0.9),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '$coinCost ${isArabic ? 'عملة' : 'c'}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        book.title(isArabic),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                      Text(
+                        book.author(isArabic),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BookCoverBox extends StatelessWidget {
+  final BookModel book;
+  final bool isArabic;
+
+  const _BookCoverBox({
+    required this.book,
+    required this.isArabic,
+  });
+
+  List<Color> _plumPalette() {
+    final key = book.categoryEn.toLowerCase();
+    if (key.contains('fantasy') || key.contains('fiction')) {
+      return const [Color(0xFF4A1C40), Color(0xFF8E3B7A)];
+    }
+    if (key.contains('tech') || key.contains('science')) {
+      return const [Color(0xFF2E1437), Color(0xFF6A2C70)];
+    }
+    if (key.contains('romance') || key.contains('drama')) {
+      return const [Color(0xFF5C1E4B), Color(0xFFA83D77)];
+    }
+    return const [AppColors.primaryDark, AppColors.primary];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _plumPalette();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: colors,
+          ),
+          border: Border.all(color: AppColors.borderLight),
+        ),
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.auto_stories_rounded,
+              color: Colors.white70,
+              size: 30,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              book.title(isArabic),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 12.5,
+                height: 1.25,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _FavoritesTab extends StatelessWidget {
   final LocaleController localeController;
   final AppSessionController sessionController;
+  final WalletController walletController;
+  final VoidCallback onOpenWallet;
+  final VoidCallback onOpenProfile;
 
   const _FavoritesTab({
     required this.localeController,
     required this.sessionController,
+    required this.walletController,
+    required this.onOpenWallet,
+    required this.onOpenProfile,
   });
 
   @override
@@ -334,13 +831,13 @@ class _FavoritesTab extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: AppColors.background,
-        title: Text(
-          isArabic ? 'قائمة المفضلة' : 'Favorites',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
+      appBar: _TopShellAppBar(
+        title: isArabic ? 'قائمة المفضلة' : 'Favorites',
+        isArabic: isArabic,
+        coins: walletController.coins,
+        onToggleLanguage: localeController.toggleLanguage,
+        onOpenWallet: onOpenWallet,
+        onOpenProfile: onOpenProfile,
       ),
       body: favorites.isEmpty
           ? Center(
@@ -357,9 +854,28 @@ class _FavoritesTab extends StatelessWidget {
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final book = favorites[index];
-                return _WattpadBookCard(
-                  book: book,
-                  isArabic: isArabic,
+                return ListTile(
+                  tileColor: AppColors.cardSurface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: const BorderSide(color: AppColors.borderLight),
+                  ),
+                  leading: const Icon(
+                    Icons.menu_book_rounded,
+                    color: AppColors.primaryDark,
+                  ),
+                  title: Text(
+                    book.title(isArabic),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(book.author(isArabic)),
+                  trailing: IconButton(
+                    icon: const Icon(
+                      Icons.favorite_rounded,
+                      color: AppColors.favoriteRose,
+                    ),
+                    onPressed: () => sessionController.toggleFavorite(book.id),
+                  ),
                   onTap: () {
                     Navigator.push(
                       context,
@@ -372,7 +888,6 @@ class _FavoritesTab extends StatelessWidget {
                       ),
                     );
                   },
-                  onToggleFavorite: () => sessionController.toggleFavorite(book.id),
                 );
               },
             ),
@@ -380,382 +895,78 @@ class _FavoritesTab extends StatelessWidget {
   }
 }
 
-class _ProfileTab extends StatefulWidget {
-  final LocaleController localeController;
-  final AppSessionController sessionController;
+class _OrdersTabPlaceholder extends StatelessWidget {
+  final bool isArabic;
+  final int coins;
+  final VoidCallback onToggleLanguage;
+  final VoidCallback onOpenWallet;
+  final VoidCallback onOpenProfile;
 
-  const _ProfileTab({
-    required this.localeController,
-    required this.sessionController,
+  const _OrdersTabPlaceholder({
+    required this.isArabic,
+    required this.coins,
+    required this.onToggleLanguage,
+    required this.onOpenWallet,
+    required this.onOpenProfile,
   });
 
   @override
-  State<_ProfileTab> createState() => _ProfileTabState();
-}
-
-class _ProfileTabState extends State<_ProfileTab> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nameController;
-  late final TextEditingController _emailController;
-
-  bool get _isArabic => widget.localeController.isArabic;
-
-  @override
-  void initState() {
-    super.initState();
-    final user = widget.sessionController.currentUser;
-    _nameController = TextEditingController(text: user?.name ?? '');
-    _emailController = TextEditingController(text: user?.email ?? '');
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    super.dispose();
-  }
-
-  void _saveProfile() {
-    if (!_formKey.currentState!.validate()) return;
-
-    widget.sessionController.updateProfile(
-      name: _nameController.text,
-      email: _emailController.text,
-    );
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: AppColors.primaryDark,
-        content: Text(
-          _isArabic
-              ? 'تم تحديث بيانات الملف الشخصي'
-              : 'Profile updated successfully',
-        ),
-      ),
-    );
-  }
-
-  void _logout() {
-    widget.sessionController.clearSession();
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (_) => LoginScreen(
-          localeController: widget.localeController,
-          sessionController: widget.sessionController,
-        ),
-      ),
-      (route) => false,
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final user = widget.sessionController.currentUser;
-
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: AppColors.background,
-        title: Text(
-          _isArabic ? 'الملف الشخصي' : 'Profile',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
+      appBar: _TopShellAppBar(
+        title: isArabic ? 'طلبات الاستعارة' : 'Borrow Orders',
+        isArabic: isArabic,
+        coins: coins,
+        onToggleLanguage: onToggleLanguage,
+        onOpenWallet: onOpenWallet,
+        onOpenProfile: onOpenProfile,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: AppColors.cardSurface,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.borderLight),
-                ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: AppColors.surfaceTint,
-                      child: const Icon(
-                        Icons.person_rounded,
-                        size: 30,
-                        color: AppColors.primaryDark,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user?.name ?? '',
-                            style: const TextStyle(
-                              color: AppColors.textDark,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            user?.email ?? '',
-                            style: const TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _nameController,
-                decoration: InputDecoration(
-                  labelText: _isArabic ? 'الاسم الكامل' : 'Full Name',
-                  prefixIcon: const Icon(
-                    Icons.person_outline_rounded,
-                    color: AppColors.primary,
-                  ),
-                  filled: true,
-                  fillColor: AppColors.cardSurface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return _isArabic ? 'الاسم مطلوب' : 'Name is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                textDirection: TextDirection.ltr,
-                decoration: InputDecoration(
-                  labelText: _isArabic ? 'البريد الإلكتروني' : 'Email',
-                  prefixIcon: const Icon(
-                    Icons.email_outlined,
-                    color: AppColors.primary,
-                  ),
-                  filled: true,
-                  fillColor: AppColors.cardSurface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null ||
-                      value.trim().isEmpty ||
-                      !value.contains('@') ||
-                      !value.contains('.')) {
-                    return _isArabic
-                        ? 'أدخلي بريداً إلكترونياً صحيحاً'
-                        : 'Enter a valid email';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _saveProfile,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryDark,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Text(
-                    _isArabic ? 'حفظ التعديلات' : 'Save Changes',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: widget.localeController.toggleLanguage,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primaryDark,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                icon: const Icon(Icons.language),
-                label: Text(
-                  _isArabic ? 'Switch to English (LTR)' : 'التبديل إلى العربية (RTL)',
-                ),
-              ),
-              const SizedBox(height: 24),
-              TextButton.icon(
-                onPressed: _logout,
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.favoriteRose,
-                ),
-                icon: const Icon(Icons.logout_rounded),
-                label: Text(
-                  _isArabic ? 'تسجيل الخروج' : 'Sign Out',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
-          ),
+      body: Center(
+        child: Text(
+          isArabic
+              ? 'سيتم ربط شاشة طلبات الاستعارة عند الدمج'
+              : 'Borrow orders screen will connect on merge',
+          style: const TextStyle(color: AppColors.textMuted),
         ),
       ),
     );
   }
 }
 
-class _WattpadBookCard extends StatelessWidget {
-  final BookModel book;
+class _NotificationsTabPlaceholder extends StatelessWidget {
   final bool isArabic;
-  final VoidCallback onTap;
-  final VoidCallback onToggleFavorite;
+  final int coins;
+  final VoidCallback onToggleLanguage;
+  final VoidCallback onOpenWallet;
+  final VoidCallback onOpenProfile;
 
-  const _WattpadBookCard({
-    required this.book,
+  const _NotificationsTabPlaceholder({
     required this.isArabic,
-    required this.onTap,
-    required this.onToggleFavorite,
+    required this.coins,
+    required this.onToggleLanguage,
+    required this.onOpenWallet,
+    required this.onOpenProfile,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.cardSurface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.borderLight),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 60,
-              height: 82,
-              decoration: BoxDecoration(
-                color: AppColors.surfaceTint,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.accentLight),
-              ),
-              child: const Icon(
-                Icons.menu_book_rounded,
-                color: AppColors.primaryDark,
-                size: 28,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          book.title(isArabic),
-                          style: const TextStyle(
-                            color: AppColors.textDark,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        constraints: const BoxConstraints(),
-                        padding: EdgeInsets.zero,
-                        onPressed: onToggleFavorite,
-                        icon: Icon(
-                          book.isFavorite
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          color: book.isFavorite
-                              ? AppColors.favoriteRose
-                              : AppColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    '${book.author(isArabic)} • ${book.category(isArabic)}',
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    book.description(isArabic),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textDark,
-                      fontSize: 12.5,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: book.isAvailable
-                              ? AppColors.badgeSoftGreen
-                              : AppColors.surfaceTint,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          book.isAvailable
-                              ? (isArabic
-                                  ? 'متوفر (${book.availableQuantity})'
-                                  : 'Available (${book.availableQuantity})')
-                              : (isArabic ? 'غير متوفر' : 'Unavailable'),
-                          style: TextStyle(
-                            color: book.isAvailable
-                                ? AppColors.availableGreen
-                                : AppColors.textMuted,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        '\$${book.rentalPricePerDay.toStringAsFixed(1)}/${isArabic ? 'يوم' : 'day'}',
-                        style: const TextStyle(
-                          color: AppColors.primaryDark,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: _TopShellAppBar(
+        title: isArabic ? 'الإشعارات' : 'Notifications',
+        isArabic: isArabic,
+        coins: coins,
+        onToggleLanguage: onToggleLanguage,
+        onOpenWallet: onOpenWallet,
+        onOpenProfile: onOpenProfile,
+      ),
+      body: Center(
+        child: Text(
+          isArabic
+              ? 'سيتم ربط شاشة الإشعارات عند الدمج'
+              : 'Notifications screen will connect on merge',
+          style: const TextStyle(color: AppColors.textMuted),
         ),
       ),
     );
