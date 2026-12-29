@@ -99,6 +99,16 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
     }
   }
 
+  String _bookTitle(BookModel book, BuildContext context) {
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    return isArabic ? book.titleAr : book.titleEn;
+  }
+
+  String _bookAuthor(BookModel book, BuildContext context) {
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    return isArabic ? book.authorAr : book.authorEn;
+  }
+
   void _addBookFromCatalog() {
     final available = _store.sampleBooks.where((b) => b.isAvailable).toList();
     showModalBottomSheet(
@@ -430,7 +440,7 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                 ),
               ),
               validator: (val) =>
-              (val == null || val.trim().isEmpty) ? 'معلومات الموقع مطلوبة' : null,
+                  (val == null || val.trim().isEmpty) ? 'معلومات الموقع مطلوبة' : null,
             ),
             const SizedBox(height: 16),
             const Text(
