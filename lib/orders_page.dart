@@ -111,7 +111,7 @@ class OrdersView extends StatelessWidget {
                   : ListView.separated(
                       padding: const EdgeInsets.all(20),
                       itemCount: orders.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 14),
+                      separatorBuilder: (_, _) => const SizedBox(height: 14),
                       itemBuilder: (_, i) {
                         final order = orders[i];
                         return _OrderCard(

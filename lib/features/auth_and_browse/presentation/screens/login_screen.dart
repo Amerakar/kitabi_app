@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/session/app_session_controller.dart';
 import '../../../../models/user_model.dart';
 import 'main_shell_screen.dart';
 import 'register_screen.dart';
+
+/// البريد الإلكتروني الوحيد المخوّل لتفعيل وضع صاحب المكتبة (مؤقت حتى ربط الـ API).
+const String kLibraryOwnerEmail = 'admin@kitabi.com';
+
+const String _kSavedUserIdKey = 'kitabi_session_user_id';
+const String _kSavedUserNameKey = 'kitabi_session_user_name';
+const String _kSavedUserEmailKey = 'kitabi_session_user_email';
+const String _kSavedUserRoleKey = 'kitabi_session_user_role';
+const String _kSavedUserTokenKey = 'kitabi_session_token';
 
 class LoginScreen extends StatefulWidget {
   final LocaleController localeController;
@@ -37,9 +47,17 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  bool _isOwnerRole(String? role) {
-    final normalized = (role ?? '').trim().toLowerCase();
-    return normalized == 'owner' || normalized == 'admin';
+  bool _isLibraryOwnerEmail(String email) {
+    return email.trim().toLowerCase() == kLibraryOwnerEmail.trim().toLowerCase();
+  }
+
+  Future<void> _persistSession(UserModel user, String token) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kSavedUserIdKey, user.id);
+    await prefs.setString(_kSavedUserNameKey, user.name);
+    await prefs.setString(_kSavedUserEmailKey, user.email);
+    await prefs.setString(_kSavedUserRoleKey, user.role);
+    await prefs.setString(_kSavedUserTokenKey, token);
   }
 
   Future<void> _handleLogin() async {
@@ -47,39 +65,38 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _isLoading = true);
 
-    // نقطة ربط مستقبلية مع Backend (POST /auth/login) لاستلام التوكن والدور (owner / borrower)
+    // نقطة ربط مستقبلية مع Backend (POST /auth/login) لاستلام التوكن والدور
     await Future.delayed(const Duration(milliseconds: 600));
 
     final email = _emailController.text.trim();
     final derivedName = email.split('@').first;
-
-    // اختبار محلي مؤقت فقط؛ عند ربط الـ API يُستبدل بـ response.user.role
-    final isDemoOwner = email.toLowerCase() == 'admin@kitabi.com';
+    final isOwner = _isLibraryOwnerEmail(email);
+    const demoToken = 'session_token_demo';
 
     final loggedInUser = UserModel(
       id: 'user_${DateTime.now().millisecondsSinceEpoch}',
-      name: derivedName.isEmpty ? 'User' : derivedName,
+      name: isOwner
+          ? 'Library Owner'
+          : (derivedName.isEmpty ? 'User' : derivedName),
       email: email,
-      role: isDemoOwner ? 'owner' : 'borrower',
-      token: 'session_token_demo',
+      role: isOwner ? 'admin' : 'borrower',
+      token: demoToken,
     );
 
+    final token = loggedInUser.token ?? demoToken;
     widget.sessionController.setSession(
       user: loggedInUser,
-      token: loggedInUser.token ?? 'session_token_demo',
+      token: token,
     );
+    await _persistSession(loggedInUser, token);
 
     if (!mounted) return;
     setState(() => _isLoading = false);
 
-    if (_isOwnerRole(loggedInUser.role)) {
-      Navigator.pushReplacementNamed(context, '/admin');
-      return;
-    }
-
+    // يفتح التطبيق الكامل للطرفين؛ داخل MainShellScreen تظهر أدوات ولوحة الويب للأدمن فقط
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) => MainShellScreen(
           localeController: widget.localeController,
           sessionController: widget.sessionController,
@@ -91,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _openRegister() async {
     final registeredUser = await Navigator.push<UserModel>(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<UserModel>(
         builder: (_) => RegisterScreen(
           localeController: widget.localeController,
           sessionController: widget.sessionController,

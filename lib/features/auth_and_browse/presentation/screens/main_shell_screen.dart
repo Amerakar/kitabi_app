@@ -1,8 +1,16 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/session/app_session_controller.dart';
+import '../../../../data/library.dart';
+import '../../../../home_page.dart';
 import '../../../../models/book_model.dart';
+import '../../../../orders/notification_model.dart';
+import '../../../../orders/screens/admin_orders_screen.dart';
+import '../../../../orders/screens/my_orders_screen.dart';
+import '../../../../orders/screens/notifications_screen.dart';
 import 'book_details_screen.dart';
 import 'profile_screen.dart';
 
@@ -58,6 +66,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   bool get _isArabic => widget.localeController.isArabic;
 
+  bool get _isAdminUser {
+    final user = widget.sessionController.currentUser;
+    if (user == null) return false;
+    final role = user.role.trim().toLowerCase();
+    return user.isAdmin || role == 'owner' || role == 'librarian';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -87,88 +102,204 @@ class _MainShellScreenState extends State<MainShellScreen> {
     );
   }
 
-  void _showWalletSheet(BuildContext context) {
+  void _openAdminHubSheet(BuildContext context) {
+    if (!_isAdminUser) return;
     showModalBottomSheet<void>(
       context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
       backgroundColor: AppColors.cardSurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) {
+      builder: (sheetCtx) {
+        final bottomInset = MediaQuery.of(sheetCtx).padding.bottom;
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 24 + bottomInset),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _isArabic ? 'أدوات صاحب المكتبة' : 'Library Owner Tools',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  leading: const Icon(
+                    Icons.dashboard_customize_rounded,
+                    color: AppColors.primaryDark,
+                  ),
+                  title: Text(
+                    _isArabic
+                        ? 'فتح لوحة تحكم الويب (MainTabs)'
+                        : 'Open Web Admin Dashboard (MainTabs)',
+                  ),
+                  subtitle: Text(
+                    kIsWeb
+                        ? (_isArabic ? 'جاهزة للويب' : 'Running on Web')
+                        : (_isArabic
+                            ? 'مصممة للويب — يُفضّل فتحها على المتصفح'
+                            : 'Web-oriented shell — best on browser'),
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => ChangeNotifierProvider<ShelfState>(
+                          create: (_) => ShelfState(),
+                          child: const MainTabs(),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.assignment_turned_in_outlined,
+                    color: AppColors.primaryDark,
+                  ),
+                  title: Text(
+                    _isArabic
+                        ? 'إدارة طلبات الاستعارة (AdminOrdersScreen)'
+                        : 'Manage Borrow Orders',
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AdminOrdersScreen(),
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.notifications_active_outlined,
+                    color: AppColors.primaryDark,
+                  ),
+                  title: Text(
+                    _isArabic
+                        ? 'إشعارات أمين المكتبة (Librarian)'
+                        : 'Librarian Notifications',
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const NotificationsScreen(
+                          role: NotificationTargetRole.librarian,
+                          allowRoleSwitch: false,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showWalletSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: AppColors.cardSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        final bottomInset = MediaQuery.of(sheetCtx).padding.bottom;
         return AnimatedBuilder(
           animation: _walletController,
-          builder: (context, __) {
-            return Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.account_balance_wallet_rounded,
-                        color: AppColors.primaryDark,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        _isArabic ? 'محفظة العملات' : 'Coin Wallet',
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textDark,
+          builder: (context, _) {
+            return SafeArea(
+              top: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(20, 20, 20, 24 + bottomInset),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.account_balance_wallet_rounded,
+                          color: AppColors.primaryDark,
                         ),
-                      ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceTint,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          '${_walletController.coins} ${_isArabic ? 'عملة' : 'coins'}',
+                        const SizedBox(width: 10),
+                        Text(
+                          _isArabic ? 'محفظة العملات' : 'Coin Wallet',
                           style: const TextStyle(
+                            fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.primaryDark,
+                            color: AppColors.textDark,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  if (_walletController.history.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        _isArabic
-                            ? 'لا توجد عمليات خصم بعد. رصيدك الابتدائي 20 عملة.'
-                            : 'No transactions yet. Starting balance is 20 coins.',
-                        style: const TextStyle(color: AppColors.textMuted),
-                      ),
-                    )
-                  else
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 180),
-                      child: ListView.separated(
-                        shrinkWrap: true,
-                        itemCount: _walletController.history.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
-                        itemBuilder: (_, i) => ListTile(
-                          dense: true,
-                          leading: const Icon(
-                            Icons.history_rounded,
-                            size: 18,
-                            color: AppColors.primary,
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
                           ),
-                          title: Text(_walletController.history[i]),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceTint,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${_walletController.coins} ${_isArabic ? 'عملة' : 'coins'}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primaryDark,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                ],
+                    const SizedBox(height: 14),
+                    if (_walletController.history.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          _isArabic
+                              ? 'لا توجد عمليات خصم بعد. رصيدك الابتدائي 20 عملة.'
+                              : 'No transactions yet. Starting balance is 20 coins.',
+                          style: const TextStyle(color: AppColors.textMuted),
+                        ),
+                      )
+                    else
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 180),
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: _walletController.history.length,
+                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          itemBuilder: (_, i) => ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.history_rounded,
+                              size: 18,
+                              color: AppColors.primary,
+                            ),
+                            title: Text(_walletController.history[i]),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             );
           },
@@ -185,11 +316,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
         _walletController,
       ]),
       builder: (context, _) {
+        final isAdmin = _isAdminUser;
         final pages = [
           _BrowseTab(
             localeController: widget.localeController,
             sessionController: widget.sessionController,
             walletController: _walletController,
+            isAdmin: isAdmin,
+            onOpenAdminHub: () => _openAdminHubSheet(context),
             onOpenWallet: () => _showWalletSheet(context),
             onOpenProfile: () => _openProfileScreen(context),
           ),
@@ -197,22 +331,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
             localeController: widget.localeController,
             sessionController: widget.sessionController,
             walletController: _walletController,
+            isAdmin: isAdmin,
+            onOpenAdminHub: () => _openAdminHubSheet(context),
             onOpenWallet: () => _showWalletSheet(context),
             onOpenProfile: () => _openProfileScreen(context),
           ),
-          _OrdersTabPlaceholder(
-            isArabic: _isArabic,
-            coins: _walletController.coins,
-            onToggleLanguage: widget.localeController.toggleLanguage,
-            onOpenWallet: () => _showWalletSheet(context),
-            onOpenProfile: () => _openProfileScreen(context),
-          ),
-          _NotificationsTabPlaceholder(
-            isArabic: _isArabic,
-            coins: _walletController.coins,
-            onToggleLanguage: widget.localeController.toggleLanguage,
-            onOpenWallet: () => _showWalletSheet(context),
-            onOpenProfile: () => _openProfileScreen(context),
+          const MyOrdersScreen(),
+          const NotificationsScreen(
+            role: NotificationTargetRole.borrower,
           ),
         ];
 
@@ -262,6 +388,8 @@ class _TopShellAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final bool isArabic;
   final int coins;
+  final bool isAdmin;
+  final VoidCallback? onOpenAdminHub;
   final VoidCallback onToggleLanguage;
   final VoidCallback onOpenWallet;
   final VoidCallback onOpenProfile;
@@ -270,6 +398,8 @@ class _TopShellAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     required this.isArabic,
     required this.coins,
+    required this.isAdmin,
+    this.onOpenAdminHub,
     required this.onToggleLanguage,
     required this.onOpenWallet,
     required this.onOpenProfile,
@@ -296,6 +426,12 @@ class _TopShellAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       ),
       actions: [
+        if (isAdmin && onOpenAdminHub != null)
+          IconButton(
+            tooltip: isArabic ? 'لوحة تحكم الويب' : 'Web Admin Panel',
+            onPressed: onOpenAdminHub,
+            icon: const Icon(Icons.admin_panel_settings_rounded, size: 24),
+          ),
         InkWell(
           onTap: onOpenWallet,
           borderRadius: BorderRadius.circular(20),
@@ -356,6 +492,8 @@ class _BrowseTab extends StatefulWidget {
   final LocaleController localeController;
   final AppSessionController sessionController;
   final WalletController walletController;
+  final bool isAdmin;
+  final VoidCallback onOpenAdminHub;
   final VoidCallback onOpenWallet;
   final VoidCallback onOpenProfile;
 
@@ -363,6 +501,8 @@ class _BrowseTab extends StatefulWidget {
     required this.localeController,
     required this.sessionController,
     required this.walletController,
+    required this.isAdmin,
+    required this.onOpenAdminHub,
     required this.onOpenWallet,
     required this.onOpenProfile,
   });
@@ -462,6 +602,8 @@ class _BrowseTabState extends State<_BrowseTab> {
         title: _isArabic ? 'مكتبة الكتب' : 'Book Library',
         isArabic: _isArabic,
         coins: widget.walletController.coins,
+        isAdmin: widget.isAdmin,
+        onOpenAdminHub: widget.onOpenAdminHub,
         onToggleLanguage: widget.localeController.toggleLanguage,
         onOpenWallet: widget.onOpenWallet,
         onOpenProfile: widget.onOpenProfile,
@@ -512,7 +654,7 @@ class _BrowseTabState extends State<_BrowseTab> {
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: categories.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
                           itemBuilder: (context, index) {
                             final key = categories[index];
                             final selected = key == _selectedCategoryKey;
@@ -643,7 +785,7 @@ class _CategoryShelfSection extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: books.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final book = books[index];
               final coinCost = book.rentalPricePerDay.ceil();
@@ -813,6 +955,8 @@ class _FavoritesTab extends StatelessWidget {
   final LocaleController localeController;
   final AppSessionController sessionController;
   final WalletController walletController;
+  final bool isAdmin;
+  final VoidCallback onOpenAdminHub;
   final VoidCallback onOpenWallet;
   final VoidCallback onOpenProfile;
 
@@ -820,6 +964,8 @@ class _FavoritesTab extends StatelessWidget {
     required this.localeController,
     required this.sessionController,
     required this.walletController,
+    required this.isAdmin,
+    required this.onOpenAdminHub,
     required this.onOpenWallet,
     required this.onOpenProfile,
   });
@@ -835,6 +981,8 @@ class _FavoritesTab extends StatelessWidget {
         title: isArabic ? 'قائمة المفضلة' : 'Favorites',
         isArabic: isArabic,
         coins: walletController.coins,
+        isAdmin: isAdmin,
+        onOpenAdminHub: onOpenAdminHub,
         onToggleLanguage: localeController.toggleLanguage,
         onOpenWallet: onOpenWallet,
         onOpenProfile: onOpenProfile,
@@ -851,7 +999,7 @@ class _FavoritesTab extends StatelessWidget {
           : ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: favorites.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final book = favorites[index];
                 return ListTile(
@@ -891,84 +1039,6 @@ class _FavoritesTab extends StatelessWidget {
                 );
               },
             ),
-    );
-  }
-}
-
-class _OrdersTabPlaceholder extends StatelessWidget {
-  final bool isArabic;
-  final int coins;
-  final VoidCallback onToggleLanguage;
-  final VoidCallback onOpenWallet;
-  final VoidCallback onOpenProfile;
-
-  const _OrdersTabPlaceholder({
-    required this.isArabic,
-    required this.coins,
-    required this.onToggleLanguage,
-    required this.onOpenWallet,
-    required this.onOpenProfile,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: _TopShellAppBar(
-        title: isArabic ? 'طلبات الاستعارة' : 'Borrow Orders',
-        isArabic: isArabic,
-        coins: coins,
-        onToggleLanguage: onToggleLanguage,
-        onOpenWallet: onOpenWallet,
-        onOpenProfile: onOpenProfile,
-      ),
-      body: Center(
-        child: Text(
-          isArabic
-              ? 'سيتم ربط شاشة طلبات الاستعارة عند الدمج'
-              : 'Borrow orders screen will connect on merge',
-          style: const TextStyle(color: AppColors.textMuted),
-        ),
-      ),
-    );
-  }
-}
-
-class _NotificationsTabPlaceholder extends StatelessWidget {
-  final bool isArabic;
-  final int coins;
-  final VoidCallback onToggleLanguage;
-  final VoidCallback onOpenWallet;
-  final VoidCallback onOpenProfile;
-
-  const _NotificationsTabPlaceholder({
-    required this.isArabic,
-    required this.coins,
-    required this.onToggleLanguage,
-    required this.onOpenWallet,
-    required this.onOpenProfile,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: _TopShellAppBar(
-        title: isArabic ? 'الإشعارات' : 'Notifications',
-        isArabic: isArabic,
-        coins: coins,
-        onToggleLanguage: onToggleLanguage,
-        onOpenWallet: onOpenWallet,
-        onOpenProfile: onOpenProfile,
-      ),
-      body: Center(
-        child: Text(
-          isArabic
-              ? 'سيتم ربط شاشة الإشعارات عند الدمج'
-              : 'Notifications screen will connect on merge',
-          style: const TextStyle(color: AppColors.textMuted),
-        ),
-      ),
     );
   }
 }

@@ -128,7 +128,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: history.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (_, i) => ListTile(
                     dense: true,
                     leading: const Icon(
