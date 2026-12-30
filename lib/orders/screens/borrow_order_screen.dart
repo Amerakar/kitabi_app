@@ -79,6 +79,19 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
     }
   }
 
+  double _bookPrice(dynamic book) {
+    if (book == null) return 0.0;
+    try {
+      return (book.rentalPrice as num).toDouble();
+    } catch (_) {
+      try {
+        return (book.rentalPriceUsd as num).toDouble();
+      } catch (_) {
+        return 0.0;
+      }
+    }
+  }
+
   Future<void> _pickReturnDate(int index) async {
     final now = DateTime.now();
     final initialDate = _selectedItems[index].returnDate.isAfter(now)
@@ -97,16 +110,6 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
         _selectedItems[index] = _selectedItems[index].copyWith(returnDate: picked);
       });
     }
-  }
-
-  String _bookTitle(BookModel book, BuildContext context) {
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    return isArabic ? book.titleAr : book.titleEn;
-  }
-
-  String _bookAuthor(BookModel book, BuildContext context) {
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    return isArabic ? book.authorAr : book.authorEn;
   }
 
   void _addBookFromCatalog() {
@@ -138,7 +141,7 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                 subtitle: Directionality(
                   textDirection: TextDirection.ltr,
                   child: Text(
-                    '${_bookAuthor(book, isArabic: true)} • \$${book.rentalPrice.toStringAsFixed(1)}/day',
+                    '${_bookAuthor(book, isArabic: true)} • \$${_bookPrice(book).toStringAsFixed(1)}/day',
                     style: const TextStyle(color: AppColors.textMuted),
                   ),
                 ),
@@ -396,7 +399,7 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                     Directionality(
                       textDirection: TextDirection.ltr,
                       child: Text(
-                        '\$${item.book.rentalPrice.toStringAsFixed(1)}/day • ${item.rentalDays} days • Total: \$${item.subtotal.toStringAsFixed(1)}',
+                        '\$${_bookPrice(item.book).toStringAsFixed(1)}/day • ${item.rentalDays} days • Total: \$${item.subtotal.toStringAsFixed(1)}',
                         style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
                       ),
                     ),
@@ -440,7 +443,7 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                 ),
               ),
               validator: (val) =>
-                  (val == null || val.trim().isEmpty) ? 'معلومات الموقع مطلوبة' : null,
+              (val == null || val.trim().isEmpty) ? 'معلومات الموقع مطلوبة' : null,
             ),
             const SizedBox(height: 16),
             const Text(
@@ -458,29 +461,31 @@ class _BorrowOrderScreenState extends State<BorrowOrderScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.borderLight),
               ),
-              child: RadioGroup<PaymentMethod>(
-                groupValue: _selectedPaymentMethod,
-                onChanged: (val) {
-                  if (val != null) setState(() => _selectedPaymentMethod = val);
-                },
-                child: Column(
-                  children: [
-                    const RadioListTile<PaymentMethod>(
-                      title: Text('عند الاستلام'),
-                      subtitle: Text('يتم إرسال إشعار الدفع لصاحب المكتبة'),
-                      value: PaymentMethod.cashOnDelivery,
+              child: Column(
+                children: [
+                  RadioListTile<PaymentMethod>(
+                    title: const Text('عند الاستلام'),
+                    subtitle: const Text('يتم إرسال إشعار الدفع لصاحب المكتبة'),
+                    value: PaymentMethod.cashOnDelivery,
+                    groupValue: _selectedPaymentMethod,
+                    onChanged: (val) {
+                      if (val != null) setState(() => _selectedPaymentMethod = val);
+                    },
+                  ),
+                  const Divider(height: 1),
+                  RadioListTile<PaymentMethod>(
+                    title: const Text('من المحفظة (عملات التطبيق)'),
+                    subtitle: Text(
+                      'رصيدك: ${walletBalance.toStringAsFixed(0)} عملة'
+                          '${_lastTopUpStatus == WalletTopUpStatus.pending ? ' • طلب شحن قيد الموافقة' : ''}',
                     ),
-                    const Divider(height: 1),
-                    RadioListTile<PaymentMethod>(
-                      title: const Text('من المحفظة (عملات التطبيق)'),
-                      subtitle: Text(
-                        'رصيدك: ${walletBalance.toStringAsFixed(0)} عملة'
-                            '${_lastTopUpStatus == WalletTopUpStatus.pending ? ' • طلب شحن قيد الموافقة' : ''}',
-                      ),
-                      value: PaymentMethod.wallet,
-                    ),
-                  ],
-                ),
+                    value: PaymentMethod.wallet,
+                    groupValue: _selectedPaymentMethod,
+                    onChanged: (val) {
+                      if (val != null) setState(() => _selectedPaymentMethod = val);
+                    },
+                  ),
+                ],
               ),
             ),
             if (_selectedPaymentMethod == PaymentMethod.wallet && !hasEnoughWallet) ...[
