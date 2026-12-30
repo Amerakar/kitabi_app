@@ -38,11 +38,30 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
     return _store.allOrders.where((o) => o.orderStatus == _selectedFilter).toList();
   }
 
-  String _paymentMethodLabel(String? method) {
-    final normalized = (method ?? 'cash_on_delivery').toLowerCase();
-    if (normalized == 'wallet') return 'من المحفظة';
+  String _bookTitle(dynamic book, {bool isArabic = true}) {
+    if (book == null) return '';
+    try {
+      final dynamic value = book.title;
+      if (value is Function) {
+        return value(isArabic).toString();
+      }
+      return value.toString();
+    } catch (_) {
+      return book.toString();
+    }
+  }
+
+  String _paymentMethodLabel(dynamic method) {
+    if (method == null) return 'عند الاستلام';
+    try {
+      final label = method.arabicLabel;
+      if (label != null) return label.toString();
+    } catch (_) {}
+    final normalized = method.toString().toLowerCase();
+    if (normalized.contains('wallet')) return 'من المحفظة';
     return 'عند الاستلام';
   }
+
   Widget _buildFilterChips() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -50,6 +69,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
       child: Row(
         children: [
           ChoiceChip(
+            showCheckmark: false,
             label: const Text('الكل'),
             selected: _selectedFilter == null,
             selectedColor: AppColors.primaryDark,
@@ -64,6 +84,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
+                showCheckmark: false,
                 label: Text(status.arabicLabel),
                 selected: isSelected,
                 selectedColor: AppColors.primaryDark,
@@ -96,22 +117,32 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'طلب #${order.id} • ${order.borrowerName} (${order.borrowerPhone})',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textDark,
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  'ORD #${order.id} • ${order.borrowerName} (${order.borrowerPhone})',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textDark,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                'الموقع: ${order.location} • الإجمالي: \$${order.totalAmount.toStringAsFixed(1)} • الدفع: ${_paymentMethodLabel(order.paymentMethod)}',
+                'الموقع: ${order.location} • الدفع: ${_paymentMethodLabel(order.paymentMethod)}',
                 style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+              ),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  'Total: \$${order.totalAmount.toStringAsFixed(1)}',
+                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                ),
               ),
               const SizedBox(height: 6),
               ...order.items.map(
                     (item) => Text(
-                  '• ${item.book.title} (الكمية المطلوبة: ${item.quantity})',
+                  '• ${_bookTitle(item.book, isArabic: true)} (الكمية المطلوبة: ${item.quantity})',
                   style: const TextStyle(color: AppColors.textDark, fontSize: 13),
                 ),
               ),
@@ -120,6 +151,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<OrderStatus>(
+                      isExpanded: true,
                       initialValue: order.orderStatus,
                       decoration: const InputDecoration(
                         labelText: 'حالة الطلب',
@@ -133,9 +165,10 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                         ),
                       )
                           .toList(),
-                      onChanged: (val) {
+                      onChanged: (val) async {
                         if (val != null) {
-                          _store.updateOrderStatus(order.id, val);
+                          await _store.updateOrderStatus(order.id, val);
+                          if (!mounted) return;
                           if (val == OrderStatus.shipped) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
@@ -150,6 +183,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: DropdownButtonFormField<PaymentStatus>(
+                      isExpanded: true,
                       initialValue: order.paymentStatus,
                       decoration: const InputDecoration(
                         labelText: 'حالة الدفع',
@@ -163,9 +197,9 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                         ),
                       )
                           .toList(),
-                      onChanged: (val) {
+                      onChanged: (val) async {
                         if (val != null) {
-                          _store.updatePaymentStatus(order.id, val);
+                          await _store.updatePaymentStatus(order.id, val);
                         }
                       },
                     ),
@@ -197,14 +231,29 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
           ],
           rows: orders.map((order) {
             final booksText = order.items
-                .map((i) => '${i.book.title} (${i.quantity})')
+                .map((i) => '${_bookTitle(i.book, isArabic: true)} (${i.quantity})')
                 .join('، ');
             return DataRow(
               cells: [
-                DataCell(Text('#${order.id}')),
+                DataCell(
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text('#${order.id}'),
+                  ),
+                ),
                 DataCell(Text('${order.borrowerName}\n${order.borrowerPhone}')),
-                DataCell(SizedBox(width: 220, child: Text(booksText, overflow: TextOverflow.ellipsis))),
-                DataCell(Text('\$${order.totalAmount.toStringAsFixed(1)}')),
+                DataCell(
+                  SizedBox(
+                    width: 220,
+                    child: Text(booksText, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+                DataCell(
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text('\$${order.totalAmount.toStringAsFixed(1)}'),
+                  ),
+                ),
                 DataCell(Text(_paymentMethodLabel(order.paymentMethod))),
                 DataCell(
                   DropdownButton<OrderStatus>(
@@ -213,9 +262,10 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                     items: OrderStatus.values
                         .map((s) => DropdownMenuItem(value: s, child: Text(s.arabicLabel)))
                         .toList(),
-                    onChanged: (val) {
+                    onChanged: (val) async {
                       if (val != null) {
-                        _store.updateOrderStatus(order.id, val);
+                        await _store.updateOrderStatus(order.id, val);
+                        if (!mounted) return;
                         if (val == OrderStatus.shipped) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
@@ -234,9 +284,9 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                     items: PaymentStatus.values
                         .map((p) => DropdownMenuItem(value: p, child: Text(p.arabicLabel)))
                         .toList(),
-                    onChanged: (val) {
+                    onChanged: (val) async {
                       if (val != null) {
-                        _store.updatePaymentStatus(order.id, val);
+                        await _store.updatePaymentStatus(order.id, val);
                       }
                     },
                   ),
@@ -268,7 +318,10 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const NotificationsScreen(initialRole: NotificationTargetRole.librarian),
+                  builder: (_) => const NotificationsScreen(
+                    role: NotificationTargetRole.librarian,
+                    allowRoleSwitch: true,
+                  ),
                 ),
               ),
             ),

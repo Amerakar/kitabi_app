@@ -17,6 +17,30 @@ enum PaymentStatus {
   const PaymentStatus(this.arabicLabel);
 }
 
+enum PaymentMethod {
+  cashOnDelivery, // عند الاستلام
+  wallet,         // من المحفظة (عملات التطبيق)
+}
+
+enum WalletTopUpStatus {
+  pending,  // بانتظار موافقة صاحب المكتبة
+  approved, // تمت الموافقة والشحن
+  rejected, // مرفوض
+}
+
+extension PaymentMethodX on PaymentMethod {
+  String get apiValue =>
+      this == PaymentMethod.wallet ? 'wallet' : 'cash_on_delivery';
+
+  String get arabicLabel =>
+      this == PaymentMethod.wallet ? 'من المحفظة' : 'عند الاستلام';
+
+  static PaymentMethod fromApi(String? value) {
+    if (value == 'wallet') return PaymentMethod.wallet;
+    return PaymentMethod.cashOnDelivery;
+  }
+}
+
 class BorrowedBookItem {
   final BookModel book;
   final DateTime returnDate;
@@ -36,7 +60,20 @@ class BorrowedBookItem {
     return diff <= 0 ? 1 : diff;
   }
 
-  double get subtotal => book.rentalPricePerDay * rentalDays * quantity;
+  double get subtotal {
+    final dynamic b = book;
+    double price = 0.0;
+    try {
+      price = (b.rentalPrice as num).toDouble();
+    } catch (_) {
+      try {
+        price = (b.rentalPriceUsd as num).toDouble();
+      } catch (_) {
+        price = 0.0;
+      }
+    }
+    return price * rentalDays * quantity;
+  }
 
   BorrowedBookItem copyWith({
     BookModel? book,
@@ -107,29 +144,5 @@ class BorrowOrderModel {
       paymentStatus: paymentStatus ?? this.paymentStatus,
       isArchived: isArchived ?? this.isArchived,
     );
-  }
-}
-
-enum PaymentMethod {
-  cashOnDelivery, // عند الاستلام
-  wallet,         // من المحفظة (عملات التطبيق)
-}
-
-enum WalletTopUpStatus {
-  pending,  // بانتظار موافقة صاحب المكتبة
-  approved, // تمت الموافقة والشحن
-  rejected, // مرفوض
-}
-
-extension PaymentMethodX on PaymentMethod {
-  String get apiValue =>
-      this == PaymentMethod.wallet ? 'wallet' : 'cash_on_delivery';
-
-  String get arabicLabel =>
-      this == PaymentMethod.wallet ? 'من المحفظة' : 'عند الاستلام';
-
-  static PaymentMethod fromApi(String? value) {
-    if (value == 'wallet') return PaymentMethod.wallet;
-    return PaymentMethod.cashOnDelivery;
   }
 }
